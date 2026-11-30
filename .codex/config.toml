@@ -1,3 +1,49 @@
+default_permissions = "bills-review"
+approval_policy = "never"
+web_search = "disabled"
+allow_login_shell = false
+
+[shell_environment_policy]
+inherit = "core"
+ignore_default_excludes = false
+
+[shell_environment_policy.filters]
+"AWS_*" = "exclude"
+"AZURE_*" = "exclude"
+"GITHUB_*" = "exclude"
+"*_PASSWORD" = "exclude"
+"DB_URL" = "exclude"
+"DATABASE_URL" = "exclude"
+"PGPASSWORD" = "exclude"
+"COMPOSER_AUTH" = "exclude"
+
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 2
+
+[permissions.bills-review]
+description = "Read-only Bills review with no command network access."
+
+[permissions.bills-review.filesystem]
+":root" = "deny"
+":minimal" = "read"
+glob_scan_max_depth = 4
+"/home/kei/.vscode-server/extensions/openai.chatgpt-26.1120.50957-linux-x64/bin/linux-x86_64" = "read"
+
+"/home/kei/.nvm/versions/node/v24.22.3/lib/node_modules/@openai/codex" = "read"
+[permissions.bills-review.filesystem.":workspace_roots"]
+"." = "read"
+".env" = "deny"
+"**/.env" = "deny"
+"**/.env.*" = "deny"
+".aws" = "deny"
+".ssh" = "deny"
+"storage/app/private" = "deny"
+"storage/logs" = "deny"
+"storage/framework/sessions" = "deny"
+"storage/*.key" = "deny"
+"database/*.sqlite*" = "deny"
+"**/[Mm]oney[Ww]ise" = "deny"
+
+[permissions.bills-review.network]
+enabled = false

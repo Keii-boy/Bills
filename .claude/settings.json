@@ -1,0 +1,148 @@
+{
+    "permissions": {
+        "defaultMode": "default",
+        "disableBypassPermissionsMode": "disable",
+        "disableAutoMode": "disable",
+        "blockReadsOutsideWorkingDirectories": true,
+        "blockWritesOutsideWorkingDirectories": true,
+        "ask": [
+            "Bash",
+            "WebFetch",
+            "WebSearch"
+        ],
+        "deny": [
+            "PowerShell",
+            "Read(**/.env)",
+            "Read(**/.env.*)",
+            "Read(~/.aws/**)",
+            "Read(~/.ssh/**)",
+            "Read(/.aws/**)",
+            "Read(/storage/app/private/**)",
+            "Read(/storage/logs/**)",
+            "Read(/storage/framework/sessions/**)",
+            "Read(/storage/*.key)",
+            "Read(/database/*.sqlite*)",
+            "Read(//**/[Mm]oney[Ww]ise/**)",
+            "Edit(**/.env)",
+            "Edit(**/.env.*)",
+            "Edit(/.aws/**)",
+            "Edit(/.git/**)",
+            "Edit(/.codex/**)",
+            "Edit(/.claude/**)",
+            "Edit(/storage/app/private/**)",
+            "Edit(/storage/logs/**)",
+            "Edit(/storage/framework/sessions/**)",
+            "Edit(/storage/*.key)",
+            "Edit(/database/*.sqlite*)",
+            "Edit(//**/[Mm]oney[Ww]ise/**)",
+            "Bash(git commit *)",
+            "Bash(git push *)",
+            "Bash(git merge *)",
+            "Bash(gh pr merge *)"
+        ]
+    },
+    "sandbox": {
+        "enabled": true,
+        "failIfUnavailable": true,
+        "allowUnsandboxedCommands": false,
+        "autoAllowBashIfSandboxed": false,
+        "filesystem": {
+            "denyRead": [
+                "**/.env",
+                "**/.env.*",
+                "~/.aws",
+                "~/.ssh",
+                ".aws",
+                "storage/app/private",
+                "storage/logs",
+                "storage/framework/sessions",
+                "storage/*.key",
+                "database/*.sqlite*",
+                "../MoneyWise",
+                "../moneywise",
+                "./.env",
+                "./.env.local",
+                "./.env.testing",
+                "./.env.production",
+                "./storage/oauth-private.key",
+                "/mnt/c"
+            ],
+            "denyWrite": [
+                "**/.env",
+                "**/.env.*",
+                ".aws",
+                ".git",
+                ".claude",
+                ".codex",
+                "storage/app/private",
+                "storage/logs",
+                "storage/framework/sessions",
+                "storage/*.key",
+                "database/*.sqlite*",
+                "../MoneyWise",
+                "../moneywise",
+                "./.env",
+                "./.env.local",
+                "./.env.testing",
+                "./.env.production",
+                "./storage/oauth-private.key",
+                "/mnt/c"
+            ]
+        },
+        "credentials": {
+            "envVars": [
+                {
+                    "name": "AWS_ACCESS_KEY_ID",
+                    "mode": "deny"
+                },
+                {
+                    "name": "AWS_SECRET_ACCESS_KEY",
+                    "mode": "deny"
+                },
+                {
+                    "name": "AWS_SESSION_TOKEN",
+                    "mode": "deny"
+                },
+                {
+                    "name": "GH_TOKEN",
+                    "mode": "deny"
+                },
+                {
+                    "name": "GITHUB_TOKEN",
+                    "mode": "deny"
+                },
+                {
+                    "name": "NPM_TOKEN",
+                    "mode": "deny"
+                },
+                {
+                    "name": "COMPOSER_AUTH",
+                    "mode": "deny"
+                },
+                {
+                    "name": "DB_URL",
+                    "mode": "deny"
+                },
+                {
+                    "name": "DATABASE_URL",
+                    "mode": "deny"
+                },
+                {
+                    "name": "DB_PASSWORD",
+                    "mode": "deny"
+                },
+                {
+                    "name": "PGPASSWORD",
+                    "mode": "deny"
+                },
+                {
+                    "name": "APP_KEY",
+                    "mode": "deny"
+                }
+            ]
+        },
+        "network": {
+            "allowedDomains": []
+        }
+    }
+}

@@ -29,6 +29,9 @@
 # Local Tools
 /.idea/
 /.vscode/
+/.claude/settings.local.json
+/CLAUDE.local.md
+/docs/ai-handoff.local.md
 
 # Logs & OS
 *.log
