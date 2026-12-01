@@ -27,12 +27,7 @@ jobs:
       - run: npm exec --no -- eslint .
       - run: npm run format:check
       - name: Frontend tests
-        run: |
-          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
-            npm test
-          else
-            echo 'Frontend tests skipped. No test script is configured.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+        run: npm test
       - run: npm run build
 
   backend:
