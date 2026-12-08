@@ -27,7 +27,7 @@ const mainNavItems: NavItem[] = [
         url: '/accounts',
         icon: Wallet,
         matchChildren: true,
-        prefetch: true,
+        // Private financial pages are never prefetched, so no cached copy can outlive a logout or user switch.
     },
 ];
 

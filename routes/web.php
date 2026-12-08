@@ -10,9 +10,8 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', DashboardController::class)
-        ->middleware('cache.headers:private;no_store')
-        ->name('dashboard');
+    // HandleInertiaRequests applies Cache-Control: no-store, private to every web response.
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::resource('accounts', AccountController::class)->only(['index', 'create', 'store', 'show']);
 });
