@@ -43,9 +43,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                                     'bg-muted': currentPath === item.url,
                                 })}
                             >
-                                <Link href={item.url} prefetch>
-                                    {item.title}
-                                </Link>
+                                {/* Settings pages show personal data, so they are never prefetched. */}
+                                <Link href={item.url}>{item.title}</Link>
                             </Button>
                         ))}
                     </nav>

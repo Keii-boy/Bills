@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,7 +19,15 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // Laravel sorts route middleware by priority, which would run `auth` before HandleInertiaRequests.
+        // Running it first applies the private cache policy to guest redirects and refuses stale-session writes before `auth`.
+        $middleware->prependToPriorityList(
+            before: AuthenticatesRequests::class,
+            prepend: HandleInertiaRequests::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Exception responses rendered outside HandleInertiaRequests, such as CSRF 419, are never stored either.
+        $exceptions->respond(fn (Response $response) => HandleInertiaRequests::withPrivateCachePolicy($response));
     })->create();

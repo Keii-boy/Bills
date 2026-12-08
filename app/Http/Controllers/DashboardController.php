@@ -29,9 +29,7 @@ class DashboardController extends Controller
             ];
         }
 
-        // Browser history encryption requires Web Crypto on HTTPS or loopback.
-        Inertia::encryptHistory($request->isSecure() || in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true));
-
+        // HandleInertiaRequests applies the no-store cache policy and history encryption to every private page.
         return Inertia::render('dashboard', [
             'total_balance' => (string) $totalBalance,
             'accounts' => $accounts,

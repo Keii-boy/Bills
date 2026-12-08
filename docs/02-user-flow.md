@@ -13,7 +13,23 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 
 - The Dashboard shows the sum of the signed-in user's current account balances and links each row to its account details. Laravel uses the same balance value as Accounts and sends both the total and the row balances as exact whole-yen strings.
 - An empty Dashboard shows ¥0 and links to account creation. An account with a ¥0 balance is still listed in Accounts overview.
-- Dashboard links fetch fresh data on navigation. The response uses `Cache-Control: private, no-store`. Inertia encrypts Dashboard history on loopback or when Laravel detects HTTPS. Logout and profile deletion clear the key in the tab that processes the response.
+- Dashboard links fetch fresh data on navigation. Browser privacy rules below apply to the Dashboard and every other private page.
+
+## Browser privacy and session security
+
+These rules apply to every signed-in page. `HandleInertiaRequests` applies the server side centrally, and `resources/js/lib/session-privacy.ts` handles the browser side.
+
+- **Caching.** Every web response uses `Cache-Control: no-store, private`, so browsers and shared caches keep no copy.
+  - `bootstrap/app.php` gives `HandleInertiaRequests` priority over `auth`, so guest redirects to login carry the policy too. Without that, Laravel's middleware sorting would run `auth` first.
+  - Responses rendered by the exception handler outside that middleware, such as CSRF `419` and unknown-route `404`, receive the same policy.
+  - Private pages such as Accounts and Settings are never prefetched.
+- **History.** Inertia encrypts the history of signed-in pages when Laravel detects HTTPS or a loopback host (`localhost`, `127.0.0.1`, `[::1]`). Production must be served over HTTPS, with trusted proxies configured so Laravel detects it. Login, logout, profile deletion, and any change of signed-in user clear the history key. The key is kept per tab, so the browser also forgets it on every full page load and whenever a tab is hidden for a session change. A page from before that point is then fetched from the server as the current user instead of being decrypted from history.
+- **Session marker.** Each sign-in receives a random marker that is shared as the `session_marker` page prop. It is not the session ID and grants nothing on its own. The browser sends it back in the `X-Bills-Session` header on every Inertia request.
+- **Stale requests.** Laravel refuses a request whose marker does not belong to the current sign-in, before authentication and before any controller runs. A read reloads the whole page as the current user. A write is refused with `409` and saves nothing. The page reloads and says the change was not saved.
+- **Other tabs.** Logout, login, and user switches send only the signal name (`session-ended` or `session-changed`) to other tabs over `BroadcastChannel`. A tab showing private data hides it immediately and reloads. No credentials, session IDs, markers, or financial data cross tabs.
+- **Back and Forward.** A private page restored from history is checked with the server. A page from another sign-in is hidden and reloaded. Its history cannot be decrypted after that sign-in changes in this tab or after any full page load. Known limit: if a session ends without this tab being told, for example by idle expiry, Back within the same page load can briefly show an earlier page of that same sign-in before the server forces a full reload. These protections depend on encrypted history, so they need HTTPS (or loopback) with trusted proxies configured. A page frozen in the back-forward cache is hidden and reloaded. If the browser is offline, the page stays hidden and reloads once when the connection returns.
+- **Expiry and failures.** An expired session (`419`) reloads the page, which leads to login when the session has ended. While offline, a write is not sent and nothing is queued. A network failure shows a warning, because the change may or may not have been saved. Failed writes are never resent automatically. Reload and check before trying again.
+- **Idle sessions.** Bills never polls in the background, so an idle session expires as configured. Opt-in Remember me is unchanged.
 
 ## Planned login and first-time setup
 
