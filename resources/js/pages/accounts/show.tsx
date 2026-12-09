@@ -5,9 +5,9 @@ import AppLayout from '@/layouts/app-layout';
 import { formatYen } from '@/lib/format-yen';
 import { type Account } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 
-export default function ShowAccount({ account }: { account: Account }) {
+export default function ShowAccount({ account, links }: { account: Account; links: { record_transaction: string } }) {
     const accountsUrl = route('accounts.index');
 
     return (
@@ -22,12 +22,20 @@ export default function ShowAccount({ account }: { account: Account }) {
             <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 md:space-y-8 md:px-8 md:py-10">
                 <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <PageTitle>{account.name}</PageTitle>
-                    <Button asChild variant="ghost" className="-ml-3 shrink-0 self-start px-3 sm:ml-0">
-                        <Link href={accountsUrl}>
-                            <ArrowLeft aria-hidden="true" />
-                            Back to accounts
-                        </Link>
-                    </Button>
+                    <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                        <Button asChild variant="ghost" className="-ml-3 self-start px-3 sm:ml-0">
+                            <Link href={accountsUrl}>
+                                <ArrowLeft aria-hidden="true" />
+                                Back to accounts
+                            </Link>
+                        </Button>
+                        <Button asChild className="self-start">
+                            <Link href={links.record_transaction}>
+                                <Plus aria-hidden="true" />
+                                Record transaction
+                            </Link>
+                        </Button>
+                    </div>
                 </header>
 
                 <Card className="overflow-hidden">
@@ -43,7 +51,7 @@ export default function ShowAccount({ account }: { account: Account }) {
                             <dd className="mt-2 text-2xl font-semibold tracking-tight break-words tabular-nums">
                                 {formatYen(account.opening_balance)}
                             </dd>
-                            <dd className="text-muted-foreground mt-2 text-sm">Starting balance before recorded activity.</dd>
+                            <dd className="text-muted-foreground mt-2 text-sm">Starting balance before recorded income and expenses.</dd>
                         </div>
                     </dl>
                 </Card>

@@ -14,6 +14,7 @@ class AccountController extends Controller
     public function index(Request $request): Response
     {
         $accounts = $request->user()->accounts()
+            ->withActivityTotals()
             ->orderBy('id')
             ->get()
             ->map($this->accountProps(...));
@@ -35,13 +36,16 @@ class AccountController extends Controller
 
     public function show(Request $request, string $account): Response
     {
-        $accountId = filter_var($account, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $ownedAccount = $request->user()->accounts()
+            ->withActivityTotals()
+            ->findOrFail(Account::idFromRoute($account));
 
-        abort_if($accountId === false, 404);
-
-        $ownedAccount = $request->user()->accounts()->findOrFail($accountId);
-
-        return Inertia::render('accounts/show', ['account' => $this->accountProps($ownedAccount)]);
+        return Inertia::render('accounts/show', [
+            'account' => $this->accountProps($ownedAccount),
+            'links' => [
+                'record_transaction' => route('accounts.transactions.create', $ownedAccount, absolute: false),
+            ],
+        ]);
     }
 
     /** @return array{id: int, name: string, opening_balance: string, current_balance: string} */

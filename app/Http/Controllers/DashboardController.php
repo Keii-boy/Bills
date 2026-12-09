@@ -12,8 +12,10 @@ class DashboardController extends Controller
     public function __invoke(Request $request): Response
     {
         $ownedAccounts = $request->user()->accounts()
+            ->select(['id', 'name', 'opening_balance'])
+            ->withActivityTotals()
             ->orderBy('id')
-            ->get(['id', 'name', 'opening_balance']);
+            ->get();
 
         $accounts = [];
         $totalBalance = BigInteger::zero();

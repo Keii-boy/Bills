@@ -150,6 +150,27 @@ class BrowserPrivacyTest extends TestCase
         $this->assertSame(0, $user->accounts()->count());
     }
 
+    public function test_a_transaction_from_a_page_of_another_sign_in_is_rejected_and_saves_nothing(): void
+    {
+        $user = User::factory()->create();
+        $account = $user->accounts()->create(['name' => 'Cash', 'opening_balance' => '10000']);
+        $this->markerFor($user);
+
+        $response = $this->actingAs($user)
+            ->withHeaders([HandleInertiaRequests::SESSION_HEADER => self::STALE_MARKER, 'X-Inertia' => 'true'])
+            ->post(route('accounts.transactions.store', $account), [
+                'type' => 'expense',
+                'amount' => '1200',
+                'transaction_date' => '2026-12-01',
+                'idempotency_key' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            ]);
+
+        $response->assertStatus(409)->assertHeader(HandleInertiaRequests::STALE_HEADER, '1');
+        $this->assertPrivateNoStore($response);
+        $this->assertSame(0, $account->transactions()->count());
+        $this->assertDatabaseCount('transaction_submissions', 0);
+    }
+
     public function test_switching_from_user_a_to_user_b_rejects_writes_from_user_a_pages(): void
     {
         $userA = User::factory()->create();
@@ -207,7 +228,7 @@ class BrowserPrivacyTest extends TestCase
         $this->app->make(HttpKernel::class);
         $router = $this->app['router'];
 
-        foreach (['dashboard', 'accounts.store', 'logout'] as $name) {
+        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'logout'] as $name) {
             $middleware = $router->gatherRouteMiddleware($router->getRoutes()->getByName($name));
             $privacy = array_search(HandleInertiaRequests::class, $middleware, true);
             $authentication = array_search(Authenticate::class, $middleware, true);

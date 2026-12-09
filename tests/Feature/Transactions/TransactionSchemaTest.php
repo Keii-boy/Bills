@@ -35,6 +35,24 @@ class TransactionSchemaTest extends TestCase
         return $transaction;
     }
 
+    /**
+     * Asserts the database itself refuses the write. PostgreSQL names the exact kind of failure; SQLite reports every
+     * constraint failure as 23000.
+     */
+    private function assertRejectedWith(string $postgresSqlState, callable $write): void
+    {
+        try {
+            // A nested transaction is a savepoint, so after the rejection PostgreSQL can still run later checks.
+            DB::transaction($write);
+        } catch (QueryException $exception) {
+            $this->assertSame(DB::getDriverName() === 'pgsql' ? $postgresSqlState : '23000', (string) $exception->getCode());
+
+            return;
+        }
+
+        $this->fail('The database must reject this write.');
+    }
+
     private function requirePostgres(): void
     {
         if (DB::getDriverName() !== 'pgsql') {
@@ -98,9 +116,8 @@ class TransactionSchemaTest extends TestCase
         $owner = User::factory()->create();
         $otherAccount = $this->account(User::factory()->create(), 'Not yours');
 
-        $this->expectException(QueryException::class);
-
-        $this->record($owner, $otherAccount);
+        $this->assertRejectedWith('23503', fn () => $this->record($owner, $otherAccount));
+        $this->assertSame(0, Transaction::query()->count());
     }
 
     public function test_a_transaction_cannot_reference_a_missing_account(): void
@@ -109,9 +126,8 @@ class TransactionSchemaTest extends TestCase
         $account = $this->account($owner);
         $account->delete();
 
-        $this->expectException(QueryException::class);
-
-        $this->record($owner, $account);
+        $this->assertRejectedWith('23503', fn () => $this->record($owner, $account));
+        $this->assertSame(0, Transaction::query()->count());
     }
 
     public function test_a_transaction_requires_an_account(): void
@@ -119,9 +135,8 @@ class TransactionSchemaTest extends TestCase
         $user = User::factory()->create();
         $transaction = $user->transactions()->make(['type' => Transaction::TYPE_EXPENSE, 'amount' => '1', 'transaction_date' => '2026-12-01']);
 
-        $this->expectException(QueryException::class);
-
-        $transaction->save();
+        $this->assertRejectedWith('23502', fn () => $transaction->save());
+        $this->assertSame(0, Transaction::query()->count());
     }
 
     public function test_an_account_with_transactions_cannot_be_deleted(): void
@@ -130,13 +145,8 @@ class TransactionSchemaTest extends TestCase
         $account = $this->account($user);
         $this->record($user, $account);
 
-        try {
-            // A nested transaction is a savepoint, so after the rejection PostgreSQL can still run the check below.
-            DB::transaction(fn () => $account->delete());
-            $this->fail('An account that still has transactions must not be deletable.');
-        } catch (QueryException) {
-            // Rejected at the statement itself, so later code can catch it where the delete happens.
-        }
+        // Rejected at the statement itself, so later code can catch it where the delete happens.
+        $this->assertRejectedWith('23503', fn () => $account->delete());
 
         $this->assertModelExists($account);
     }
@@ -169,6 +179,51 @@ class TransactionSchemaTest extends TestCase
         }
         $this->assertModelExists($otherAccount);
         $this->assertModelExists($otherTransaction);
+    }
+
+    public function test_a_submission_key_can_be_claimed_once_per_user_and_outlives_its_transaction(): void
+    {
+        $user = User::factory()->create();
+        $transaction = $this->record($user, $this->account($user));
+        $submission = [
+            'user_id' => $user->id,
+            'idempotency_key' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            'request_hash' => str_repeat('a', 64),
+            'transaction_id' => $transaction->id,
+        ];
+        DB::table('transaction_submissions')->insert($submission);
+
+        $this->assertRejectedWith('23505', fn () => DB::table('transaction_submissions')->insert([...$submission, 'transaction_id' => null]));
+
+        // Another user may happen to send the same key.
+        $otherUser = User::factory()->create();
+        DB::table('transaction_submissions')->insert([...$submission, 'user_id' => $otherUser->id, 'transaction_id' => null]);
+
+        $transaction->delete();
+        $this->assertDatabaseHas('transaction_submissions', ['user_id' => $user->id, 'transaction_id' => null]);
+
+        $user->delete();
+        $this->assertDatabaseMissing('transaction_submissions', ['user_id' => $user->id]);
+        $this->assertDatabaseHas('transaction_submissions', ['user_id' => $otherUser->id]);
+    }
+
+    public function test_deleting_a_user_whose_submission_still_links_a_live_transaction_removes_both(): void
+    {
+        $user = User::factory()->create();
+        $transaction = $this->record($user, $this->account($user));
+        DB::table('transaction_submissions')->insert([
+            'user_id' => $user->id,
+            'idempotency_key' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            'request_hash' => str_repeat('b', 64),
+            'transaction_id' => $transaction->id,
+        ]);
+
+        // One statement reaches the submission twice: cascade from the user and SET NULL from the transaction.
+        $user->delete();
+
+        $this->assertDatabaseCount('transaction_submissions', 0);
+        $this->assertDatabaseCount('transactions', 0);
+        $this->assertDatabaseCount('accounts', 0);
     }
 
     public function test_the_factory_builds_a_transaction_on_an_account_of_the_same_user(): void

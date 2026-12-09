@@ -18,6 +18,15 @@ class Transaction extends Model
 
     public const TYPES = [self::TYPE_INCOME, self::TYPE_EXPENSE];
 
+    /** Transaction dates are calendar days in Japan. The application clock itself stays in UTC. */
+    public const DATE_TIMEZONE = 'Asia/Tokyo';
+
+    /** Today's date in Japan, as "Y-m-d". */
+    public static function today(): string
+    {
+        return now(self::DATE_TIMEZONE)->toDateString();
+    }
+
     /**
      * account_id is deliberately not fillable: it is set only after the account is confirmed to belong to the user.
      */
