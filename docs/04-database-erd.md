@@ -1,6 +1,6 @@
 # Planned PostgreSQL database ERD
 
-**Status: all tables, fields, constraints, and relationships are proposed. No database or migrations have been created.**
+**Status: `accounts` (Accounts MVP) and `transactions` (Phase 5.2) are implemented as migrations. Categories, budgets, and bills remain proposals; their fields and constraints may still change.**
 
 An entity is a kind of record, such as an account. A table stores those records. A primary key (`PK`) identifies one row, and a foreign key (`FK`) points to a related row. A unique key (`UK`) prevents duplicate values.
 
@@ -29,11 +29,11 @@ erDiagram
     ACCOUNTS {
         bigint id PK
         bigint user_id FK
-        varchar name
-        numeric opening_balance "proposed whole yen; type to confirm"
-        boolean is_archived
-        timestamptz created_at
-        timestamptz updated_at
+        varchar name "max 100"
+        numeric opening_balance "numeric(12,0), -999999999999..999999999999"
+        boolean is_archived "planned; not yet a column"
+        timestamp created_at
+        timestamp updated_at
     }
     CATEGORIES {
         bigint id PK
@@ -48,13 +48,14 @@ erDiagram
         bigint id PK
         bigint user_id FK
         bigint account_id FK
-        bigint category_id FK "nullable"
-        varchar type
-        numeric amount "proposed whole yen; type to confirm"
+        bigint category_id FK "nullable; planned for Phase 6"
+        varchar type "income or expense"
+        numeric amount "numeric(12,0), 1..999999999999"
         date transaction_date
-        text note "nullable"
-        timestamptz created_at
-        timestamptz updated_at
+        varchar note "nullable, max 255"
+        integer lock_version "optimistic concurrency, default 0"
+        timestamp created_at
+        timestamp updated_at
     }
     BUDGETS {
         bigint id PK
@@ -100,24 +101,42 @@ erDiagram
 | A date for `month_start` | A value such as `2026-11-01` identifies a calendar month without a separate month/year pair. |
 | Timestamps for record changes | Records when a row was created or edited, independently of its financial date. |
 | JPY-only MVP with no per-user currency field | Every account uses the same currency. Currency selectors, exchange rates, and multi-currency support are outside this plan. |
-| Provisional `numeric` monetary fields | The diagram proposes exact whole-yen storage; the precise storage type and limits must be settled before migrations, as explained below. |
+| Exact `numeric(12,0)` monetary fields | Whole yen is stored exactly. Accounts and transactions use `numeric(12,0)`, as recorded in the implemented schema notes. Budgets and bills should follow the same rule when they are added. |
 
-## Planned JPY representation decision before migrations
+## Implemented schema notes (Phase 5.2)
+
+- **Money:** `accounts.opening_balance` and `transactions.amount` are `numeric(12,0)`, exact whole yen. Opening balances may be negative (−999,999,999,999 to 999,999,999,999). Transaction amounts are positive (1 to 999,999,999,999), and `type` says whether money came in or went out. PHP and Inertia.js carry these values as strings, and React uses `BigInt`; never a float.
+- **Owner-matching account:** `accounts` has a unique key on `(id, user_id)`, and the composite foreign key `transactions (account_id, user_id)` references it. The database therefore rejects a transaction that points at another user's account, in addition to Laravel's ownership checks.
+- **Deleting:**
+  - An account that still has transactions cannot be deleted. The composite account-owner key is `ON DELETE NO ACTION` and is checked immediately, so the delete statement itself fails.
+  - Deleting a user removes that user's accounts and transactions. Both cascades belong to the one `DELETE` statement, and the NO ACTION check runs at the end of that statement, after both cascades. A test proves this on PostgreSQL in CI.
+- **Checks:**
+  - On PostgreSQL, CHECK constraints enforce `type IN ('income', 'expense')`, the amount range, and `lock_version >= 0`. SQLite, used only for local tests, has no such checks.
+  - `numeric(12,0)` **rounds** fractional input (`1.4` is stored as `1`), so the database alone is not enough.
+  - From Phase 5.3, server validation must accept only canonical whole-yen strings (`1` to `999999999999`, no sign, decimals, or leading zeros), `income` or `expense`, a real non-future date, and a note of at most 255 characters, before anything reaches the database.
+- **`lock_version`:** for the edit workflow (Phase 5.5). An update must name the version it read, so a stale edit is refused instead of silently overwriting.
+- **Not yet added:**
+  - `category_id`, in Phase 6, together with the categories table
+  - the idempotency record for repeated create requests, in Phase 5.3, together with the create workflow
+- **Dates:** `transaction_date` is written and read as a `Y-m-d` string, deliberately without a Laravel date cast. Such a cast would write a time that SQLite keeps and PostgreSQL drops. Like `accounts`, `transactions` uses Laravel's `timestamps()` for record changes.
+- **Indexes:** `(user_id, transaction_date, id)` for history, and `(account_id, user_id)` for balances.
+
+## JPY representation rules
 
 The MVP will accept and display **whole Japanese yen (JPY)**. For example, an expense of ¥1,000 means one thousand yen; it is not converted to 100,000 smaller units. Foreign-exchange conversion and multi-currency support are out of scope.
 
-Before writing any money columns, record one decision covering **all** opening balances, transactions, budgets, and bills:
+These rules cover **all** opening balances, transactions, budgets, and bills. The decision for the first two is recorded in the implemented schema notes above:
 
 | Decision to finalize | Proposed starting rule | Why it matters |
 | --- | --- | --- |
-| Exact PostgreSQL representation | Prefer `numeric(p,0)` for whole yen: `p` is the maximum number of digits and `0` means no fractional digits. Choose `p` explicitly; `bigint` whole yen is another exact option. Choose one before migrations and update this ERD if it changes. | The diagram's `numeric` is provisional, not a migration-ready type declaration. Neither choice needs fractional-yen storage. |
+| Exact PostgreSQL representation | **Decided:** `numeric(12,0)`, where `12` is the maximum number of digits and `0` means no fractional digits. Use the same type for budgets and bills. | One exact type everywhere, with no fractional-yen storage. |
 | Supported range | Choose a maximum amount and maximum possible balance/aggregate that both PostgreSQL and the PHP calculation strategy can handle exactly. | Valid individual entries can still produce a total outside the supported range. |
 | Input conversion | Accept an unformatted whole-yen string such as `1000`; only opening balances may be negative. Reject fractions such as `1000.5`, scientific notation, invalid text, and out-of-range values. | Do not silently round or truncate user input. Validate before storage: casting to `numeric(p,0)` can round fractional input. |
 | PHP calculations | Choose safe, range-checked integer arithmetic or an exact decimal strategy before implementation; keep PostgreSQL sums exact. | Exact database columns do not make PHP floating-point arithmetic exact. |
 | Inertia.js/React transport | Send monetary values as canonical whole-yen strings, including calculated totals; keep form values as strings. | Avoid accidental conversion to JavaScript numbers and loss of large integer precision. TypeScript should reflect this contract. |
 | Display conversion | Format `1000` as `¥1,000` without decimals, using a precision-safe formatter. Submit the canonical value rather than parsing the formatted label. | Formatting changes presentation, not stored units or value. Never multiply/divide by 100 for this JPY-only design. |
 
-This decision is a prerequisite in the [roadmap](05-learning-roadmap.md), not permission to write migrations now. Add round-trip and boundary tests when the amount-handling behavior is implemented.
+Add round-trip and boundary tests whenever amount handling is implemented. The schema tests cover storage; Phase 5.3 adds input validation tests.
 
 For the exact storage and scale-rounding behavior behind this choice, see the [official PostgreSQL numeric-type documentation](https://www.postgresql.org/docs/current/datatype-numeric.html).
 

@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\TransactionFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Transaction extends Model
+{
+    /** @use HasFactory<TransactionFactory> */
+    use HasFactory;
+
+    public const TYPE_INCOME = 'income';
+
+    public const TYPE_EXPENSE = 'expense';
+
+    public const TYPES = [self::TYPE_INCOME, self::TYPE_EXPENSE];
+
+    /**
+     * account_id is deliberately not fillable: it is set only after the account is confirmed to belong to the user.
+     */
+    protected $fillable = [
+        'type',
+        'amount',
+        'transaction_date',
+        'note',
+    ];
+
+    protected $attributes = [
+        'lock_version' => 0,
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            // A whole-yen string such as "1200", never a float.
+            'amount' => 'decimal:0',
+            // transaction_date is deliberately not cast. A date cast would write "Y-m-d H:i:s", which SQLite keeps as
+            // text while PostgreSQL drops the time, so the same query could match differently. It stays a "Y-m-d" string.
+            'lock_version' => 'integer',
+        ];
+    }
+}
