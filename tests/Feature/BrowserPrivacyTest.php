@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -171,6 +172,45 @@ class BrowserPrivacyTest extends TestCase
         $this->assertDatabaseCount('transaction_submissions', 0);
     }
 
+    public function test_the_edit_page_is_private_and_stale_edits_or_deletes_change_nothing(): void
+    {
+        $user = User::factory()->create();
+        $account = $user->accounts()->create(['name' => 'Cash', 'opening_balance' => '10000']);
+        $transaction = Transaction::factory()->for($user)->create([
+            'account_id' => $account->id,
+            'type' => 'expense',
+            'amount' => '1200',
+            'transaction_date' => '2026-12-01',
+        ]);
+        $url = 'https://bills.test'.route('accounts.transactions.edit', [$account, $transaction], absolute: false);
+
+        $page = $this->actingAs($user)->get($url)->assertOk();
+        $this->assertPrivateNoStore($page);
+        $this->assertTrue($page->inertiaPage()['encryptHistory']);
+
+        $this->markerFor($user);
+        $stale = [HandleInertiaRequests::SESSION_HEADER => self::STALE_MARKER, 'X-Inertia' => 'true'];
+
+        $edit = $this->actingAs($user)->withHeaders($stale)->put(route('accounts.transactions.update', [$account, $transaction]), [
+            'type' => 'income',
+            'amount' => '5000',
+            'transaction_date' => '2026-12-02',
+            'lock_version' => 0,
+        ]);
+        $edit->assertStatus(409)->assertHeader(HandleInertiaRequests::STALE_HEADER, '1');
+        $this->assertPrivateNoStore($edit);
+
+        $this->actingAs($user)->withHeaders($stale)
+            ->delete(route('accounts.transactions.destroy', [$account, $transaction]), ['lock_version' => 0])
+            ->assertStatus(409)
+            ->assertHeader(HandleInertiaRequests::STALE_HEADER, '1');
+
+        $fresh = $transaction->fresh();
+        $this->assertNotNull($fresh);
+        $this->assertSame('1200', $fresh->amount);
+        $this->assertSame(0, $fresh->lock_version);
+    }
+
     public function test_switching_from_user_a_to_user_b_rejects_writes_from_user_a_pages(): void
     {
         $userA = User::factory()->create();
@@ -228,7 +268,7 @@ class BrowserPrivacyTest extends TestCase
         $this->app->make(HttpKernel::class);
         $router = $this->app['router'];
 
-        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'logout'] as $name) {
+        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'accounts.transactions.update', 'accounts.transactions.destroy', 'logout'] as $name) {
             $middleware = $router->gatherRouteMiddleware($router->getRoutes()->getByName($name));
             $privacy = array_search(HandleInertiaRequests::class, $middleware, true);
             $authentication = array_search(Authenticate::class, $middleware, true);

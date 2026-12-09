@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRouteId;
 use Brick\Math\BigInteger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,22 +12,12 @@ use LogicException;
 
 class Account extends Model
 {
+    use HasRouteId;
+
     protected $fillable = [
         'name',
         'opening_balance',
     ];
-
-    /**
-     * Turns an {account} route segment into a positive id, or answers 404. Use it before any owned-account lookup.
-     */
-    public static function idFromRoute(mixed $value): int
-    {
-        $id = is_string($value) ? filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
-
-        abort_if($id === false, 404);
-
-        return $id;
-    }
 
     public function user(): BelongsTo
     {

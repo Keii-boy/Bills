@@ -17,7 +17,7 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('accounts', AccountController::class)->only(['index', 'create', 'store', 'show']);
 
     // The account comes only from the URL and is looked up among the signed-in user's own accounts.
-    Route::resource('accounts.transactions', TransactionController::class)->only(['create', 'store']);
+    Route::resource('accounts.transactions', TransactionController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
 });
 
 require __DIR__.'/settings.php';

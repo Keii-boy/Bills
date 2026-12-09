@@ -83,24 +83,27 @@ export default function ShowAccount({ account, transactions, links }: ShowAccoun
                         <Card className="p-1">
                             <ul role="list" className="divide-y">
                                 {transactions.data.map((transaction) => (
-                                    <li
-                                        key={transaction.id}
-                                        className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-3 py-3 sm:px-4"
-                                    >
-                                        <span className="min-w-0 font-medium break-words">
-                                            {/* bdi keeps right-to-left or invisible control characters in a note inside its own row. */}
-                                            <bdi>{transaction.note ?? TYPE_LABELS[transaction.type]}</bdi>
-                                        </span>
-                                        <span className="row-span-2 text-right font-semibold break-words tabular-nums">
-                                            {formatSignedYen(transaction.type, transaction.amount)}
-                                        </span>
-                                        <span className="text-muted-foreground text-sm">
-                                            <time dateTime={transaction.transaction_date} className="tabular-nums">
-                                                {transaction.transaction_date}
-                                            </time>
-                                            {' · '}
-                                            {TYPE_LABELS[transaction.type]}
-                                        </span>
+                                    <li key={transaction.id}>
+                                        <Link
+                                            href={transaction.edit_url}
+                                            className="group hover:bg-accent/60 focus-visible:outline-ring grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 rounded-md px-3 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 motion-safe:transition-colors sm:px-4"
+                                        >
+                                            <span className="min-w-0 font-medium break-words underline-offset-4 group-hover:underline group-focus-visible:underline">
+                                                <span className="sr-only">Edit </span>
+                                                {/* bdi keeps right-to-left or invisible control characters in a note inside its own row. */}
+                                                <bdi>{transaction.note ?? TYPE_LABELS[transaction.type]}</bdi>
+                                            </span>
+                                            <span className="row-span-2 text-right font-semibold break-words tabular-nums">
+                                                {formatSignedYen(transaction.type, transaction.amount)}
+                                            </span>
+                                            <span className="text-muted-foreground text-sm">
+                                                <time dateTime={transaction.transaction_date} className="tabular-nums">
+                                                    {transaction.transaction_date}
+                                                </time>
+                                                {' · '}
+                                                {TYPE_LABELS[transaction.type]}
+                                            </span>
+                                        </Link>
                                     </li>
                                 ))}
                             </ul>

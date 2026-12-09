@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Transactions\DestroyTransactionRequest;
 use App\Http\Requests\Transactions\StoreTransactionRequest;
+use App\Http\Requests\Transactions\UpdateTransactionRequest;
 use App\Models\Account;
 use App\Models\Transaction;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,14 +42,8 @@ class TransactionController extends Controller
     {
         $user = $request->user();
         $account = $request->account();
-        $validated = $request->validated();
-        $key = strtolower($validated['idempotency_key']);
-        $details = [
-            'type' => $validated['type'],
-            'amount' => $validated['amount'],
-            'transaction_date' => $validated['transaction_date'],
-            'note' => $validated['note'] ?? null,
-        ];
+        $key = strtolower($request->validated('idempotency_key'));
+        $details = $request->details();
         $requestHash = $this->requestHash(['account_id' => $account->id, ...$details]);
 
         $outcome = DB::transaction(function () use ($user, $account, $key, $details, $requestHash): string {
@@ -91,6 +88,105 @@ class TransactionController extends Controller
         }
 
         return to_route('accounts.show', $account);
+    }
+
+    public function edit(Request $request, string $account, string $transaction): Response
+    {
+        $ownedAccount = $request->user()->accounts()->findOrFail(Account::idFromRoute($account));
+        $ownedTransaction = $ownedAccount->transactions()->findOrFail(Transaction::idFromRoute($transaction));
+        $transactionUrl = route('accounts.transactions.update', [$ownedAccount, $ownedTransaction], absolute: false);
+
+        return Inertia::render('transactions/edit', [
+            'account' => ['id' => $ownedAccount->id, 'name' => $ownedAccount->name],
+            'transaction' => [
+                'id' => $ownedTransaction->id,
+                'type' => $ownedTransaction->type,
+                'amount' => $ownedTransaction->amount,
+                'transaction_date' => $ownedTransaction->transaction_date,
+                'note' => $ownedTransaction->note,
+                'lock_version' => $ownedTransaction->lock_version,
+            ],
+            'today' => Transaction::today(),
+            'earliest_date' => Transaction::EARLIEST_DATE,
+            'links' => [
+                'account' => route('accounts.show', $ownedAccount, absolute: false),
+                'edit' => route('accounts.transactions.edit', [$ownedAccount, $ownedTransaction], absolute: false),
+                'update' => $transactionUrl,
+                'destroy' => $transactionUrl,
+            ],
+        ]);
+    }
+
+    /**
+     * Saves an edit only if nobody changed the transaction since the form was opened. The version check and the write
+     * are one statement, so of two edits made from the same version, exactly one succeeds.
+     */
+    public function update(UpdateTransactionRequest $request): RedirectResponse
+    {
+        $account = $request->account();
+        $transaction = $request->ownedTransaction();
+        $details = $request->details();
+
+        $saved = $this->sameVersion($transaction, $request->lockVersion())->increment('lock_version', 1, $details);
+
+        if ($saved === 0) {
+            $current = $transaction->fresh();
+
+            // Deleted after the request found it: nothing was saved, so answer as for any missing transaction.
+            abort_if($current === null, 404);
+
+            // The same form sent again after it was saved: the stored values already match, so there is nothing to do.
+            if (! $this->hasDetails($current, $details)) {
+                throw ValidationException::withMessages([
+                    'lock_version' => 'This transaction changed since you opened it. Nothing was saved. Load the latest version to edit it again.',
+                ]);
+            }
+        }
+
+        return to_route('accounts.show', $account);
+    }
+
+    /**
+     * Deletes the transaction only if it is still the version the user confirmed. Its submission record keeps the key
+     * with a NULL link, so replaying the original form cannot record it again.
+     */
+    public function destroy(DestroyTransactionRequest $request): RedirectResponse
+    {
+        $account = $request->account();
+        $transaction = $request->ownedTransaction();
+
+        $deleted = $this->sameVersion($transaction, $request->lockVersion())->delete();
+
+        if ($deleted === 0 && $transaction->fresh() !== null) {
+            throw ValidationException::withMessages([
+                'lock_version' => 'This transaction changed since you opened it. Nothing was deleted. Load the latest version and check it first.',
+            ]);
+        }
+
+        return to_route('accounts.show', $account);
+    }
+
+    /**
+     * A query for exactly this transaction, of this account and owner, at the given version.
+     *
+     * @return Builder<Transaction>
+     */
+    private function sameVersion(Transaction $transaction, int $lockVersion): Builder
+    {
+        return Transaction::query()
+            ->whereKey($transaction->getKey())
+            ->where('account_id', $transaction->account_id)
+            ->where('user_id', $transaction->user_id)
+            ->where('lock_version', $lockVersion);
+    }
+
+    /** @param array{type: string, amount: string, transaction_date: string, note: string|null} $details */
+    private function hasDetails(Transaction $transaction, array $details): bool
+    {
+        return $transaction->type === $details['type']
+            && $transaction->amount === $details['amount']
+            && $transaction->transaction_date === $details['transaction_date']
+            && $transaction->note === $details['note'];
     }
 
     /**

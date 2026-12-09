@@ -72,6 +72,7 @@ class AccountController extends Controller
                     'amount' => $transaction->amount,
                     'transaction_date' => $transaction->transaction_date,
                     'note' => $transaction->note,
+                    'edit_url' => route('accounts.transactions.edit', [$ownedAccount, $transaction], absolute: false),
                 ])->values()->all(),
                 'links' => [
                     'newer' => $pageUrl($history->previousCursor()),
