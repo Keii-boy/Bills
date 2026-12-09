@@ -75,6 +75,7 @@ class TransactionRoutesTest extends TestCase
             fn (Assert $page) => $page->component('transactions/create', false)
                 ->where('account', ['id' => $account->id, 'name' => 'Cash'])
                 ->where('today', '2026-12-10')
+                ->where('earliest_date', '1900-01-01')
                 ->where('links', [
                     'account' => '/accounts/'.$account->id,
                     'store' => '/accounts/'.$account->id.'/transactions',
@@ -375,7 +376,11 @@ class TransactionRoutesTest extends TestCase
             'impossible date' => ['transaction_date', '2026-02-30'],
             'wrong date format' => ['transaction_date', '09/12/2026'],
             'date with time' => ['transaction_date', '2026-12-09 00:00:00'],
+            // Inside the value: Laravel's TrimStrings middleware already strips a NUL byte at either end.
+            'date with a NUL byte' => ['transaction_date', "2026\x00-12-09"],
             'tomorrow in Japan' => ['transaction_date', '2026-12-10'],
+            'year zero' => ['transaction_date', '0000-01-01'],
+            'before 1900' => ['transaction_date', '1899-12-31'],
             'note over 255 characters' => ['note', str_repeat('a', 256)],
             'note as an array' => ['note', ['a']],
             'note with a NUL byte' => ['note', "Synthetic\0note"],
@@ -384,6 +389,19 @@ class TransactionRoutesTest extends TestCase
             'malformed key' => ['idempotency_key', 'not-a-uuid'],
             'key as a number' => ['idempotency_key', 12345],
         ];
+    }
+
+    public function test_the_earliest_accepted_date_is_the_first_day_of_1900(): void
+    {
+        $user = User::factory()->create();
+        $account = $this->account($user);
+
+        $this->actingAs($user)
+            ->post(route('accounts.transactions.store', $account), $this->input(['transaction_date' => '1900-01-01']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('accounts.show', $account);
+
+        $this->assertSame('1900-01-01', $account->transactions()->sole()->transaction_date);
     }
 
     public function test_the_future_date_check_follows_midnight_in_japan(): void

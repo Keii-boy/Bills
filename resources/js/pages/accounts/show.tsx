@@ -2,12 +2,20 @@ import PageTitle from '@/components/page-title';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
-import { formatYen } from '@/lib/format-yen';
-import { type Account } from '@/types';
+import { formatSignedYen, formatYen } from '@/lib/format-yen';
+import { type Account, type TransactionHistory } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
-export default function ShowAccount({ account, links }: { account: Account; links: { record_transaction: string } }) {
+const TYPE_LABELS = { income: 'Income', expense: 'Expense' } as const;
+
+interface ShowAccountProps {
+    account: Account;
+    transactions: TransactionHistory;
+    links: { record_transaction: string };
+}
+
+export default function ShowAccount({ account, transactions, links }: ShowAccountProps) {
     const accountsUrl = route('accounts.index');
 
     return (
@@ -55,6 +63,73 @@ export default function ShowAccount({ account, links }: { account: Account; link
                         </div>
                     </dl>
                 </Card>
+
+                <section aria-labelledby="transactions-heading" className="space-y-3">
+                    <h2 id="transactions-heading" className="text-section-title font-semibold tracking-tight">
+                        Transactions
+                    </h2>
+
+                    {transactions.data.length === 0 ? (
+                        <Card className="flex flex-col items-start gap-3 p-4 sm:p-6">
+                            <p className="text-muted-foreground">No transactions recorded yet.</p>
+                            <Button asChild variant="outline">
+                                <Link href={links.record_transaction}>
+                                    <Plus aria-hidden="true" />
+                                    Record transaction
+                                </Link>
+                            </Button>
+                        </Card>
+                    ) : (
+                        <Card className="p-1">
+                            <ul role="list" className="divide-y">
+                                {transactions.data.map((transaction) => (
+                                    <li
+                                        key={transaction.id}
+                                        className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-3 py-3 sm:px-4"
+                                    >
+                                        <span className="min-w-0 font-medium break-words">
+                                            {/* bdi keeps right-to-left or invisible control characters in a note inside its own row. */}
+                                            <bdi>{transaction.note ?? TYPE_LABELS[transaction.type]}</bdi>
+                                        </span>
+                                        <span className="row-span-2 text-right font-semibold break-words tabular-nums">
+                                            {formatSignedYen(transaction.type, transaction.amount)}
+                                        </span>
+                                        <span className="text-muted-foreground text-sm">
+                                            <time dateTime={transaction.transaction_date} className="tabular-nums">
+                                                {transaction.transaction_date}
+                                            </time>
+                                            {' · '}
+                                            {TYPE_LABELS[transaction.type]}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    )}
+
+                    {(transactions.links.newer || transactions.links.older) && (
+                        <nav aria-label="Transaction pages" className="flex justify-between gap-2">
+                            {transactions.links.newer ? (
+                                <Button asChild variant="ghost">
+                                    <Link href={transactions.links.newer} preserveScroll>
+                                        <ChevronLeft aria-hidden="true" />
+                                        Newer
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <span />
+                            )}
+                            {transactions.links.older && (
+                                <Button asChild variant="ghost">
+                                    <Link href={transactions.links.older} preserveScroll>
+                                        Older
+                                        <ChevronRight aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            )}
+                        </nav>
+                    )}
+                </section>
             </div>
         </AppLayout>
     );

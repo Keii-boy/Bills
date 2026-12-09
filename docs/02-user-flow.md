@@ -13,9 +13,16 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 ## Current transaction recording flow (Phase 5.3)
 
 - **Record transaction** opens a form for that account only. The account comes from the URL and must belong to the signed-in user; any other account answers 404 before input is checked.
-- The form takes a type (expense by default, or income), a positive whole-yen amount, a date (today in Japan by default, and never later), and an optional note of up to 255 characters. A validation error keeps the entered values and moves focus to the first invalid field.
+- The form takes a type (expense by default, or income), a positive whole-yen amount, a date (today in Japan by default, never later, and not before 1 January 1900), and an optional note of up to 255 characters. A validation error keeps the entered values and moves focus to the first invalid field.
 - Each opened form carries one random submission key. Sending that form again, by a double click or a retry, records it only once. Reusing the key with changed details is refused with a message that links back to the account, so the user can check whether the first attempt was saved. Opening the form again starts a new key.
-- A successful save opens the account page with the updated balance. Transaction history, editing, and deletion are later milestones.
+- A successful save opens the account page with the updated balance and the new transaction at the top of its history. Editing and deletion are later milestones.
+
+## Current transaction history flow (Phase 5.4)
+
+- The account page lists that account's transactions under **Transactions**, newest date first; transactions on the same date show the most recently recorded first.
+- Each row shows the note (or the type when there is no note), the date, the type in words, and the amount with its direction, such as `+¥2,000` or `-¥1,200`. The direction is never shown by colour alone.
+- Twenty transactions are shown at a time. **Older** and **Newer** move through the history without losing or repeating a row, even when new transactions are recorded meanwhile. A page link that was altered by hand answers 404; a well-formed link that points past either end of the history returns to the newest page. Known limit: a page link contains the date and internal id of the transaction at the page boundary in readable form (no amount or note), so these appear in browser history and server access logs.
+- With no transactions, the section says so and links to **Record transaction**.
 
 ## Current Dashboard flow
 

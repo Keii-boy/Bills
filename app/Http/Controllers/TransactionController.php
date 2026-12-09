@@ -22,6 +22,7 @@ class TransactionController extends Controller
         return Inertia::render('transactions/create', [
             'account' => ['id' => $ownedAccount->id, 'name' => $ownedAccount->name],
             'today' => Transaction::today(),
+            'earliest_date' => Transaction::EARLIEST_DATE,
             'links' => [
                 'account' => route('accounts.show', $ownedAccount, absolute: false),
                 'store' => route('accounts.transactions.store', $ownedAccount, absolute: false),
