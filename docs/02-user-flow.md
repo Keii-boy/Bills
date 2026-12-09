@@ -6,8 +6,16 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 
 - The Accounts list shows each account's current balance. With no accounts, the page links directly to the create form. Each account row is a keyboard-accessible link that stacks its name and balance on narrow screens.
 - The create form takes an account name and a whole-yen opening balance. It accepts zero and negative values within the 12-digit limit. A validation error keeps the entered values visible and moves focus to the first invalid field. Successful creation opens the account detail page.
-- The detail page shows the current balance prominently and labels the opening balance as the starting point before recorded activity. Both currently show the same amount because transactions are a later milestone. Laravel sends whole-yen strings, and the interface formats them for display.
+- The detail page shows the current balance prominently and labels the opening balance as the starting point before recorded income and expenses. The current balance is the opening balance plus income minus expenses. Laravel sends whole-yen strings, and the interface formats them for display.
+- The detail page links to **Record transaction**.
 - Entering an Accounts screen moves focus to its heading so keyboard users can continue into the page. A validation response keeps focus handling within the form.
+
+## Current transaction recording flow (Phase 5.3)
+
+- **Record transaction** opens a form for that account only. The account comes from the URL and must belong to the signed-in user; any other account answers 404 before input is checked.
+- The form takes a type (expense by default, or income), a positive whole-yen amount, a date (today in Japan by default, and never later), and an optional note of up to 255 characters. A validation error keeps the entered values and moves focus to the first invalid field.
+- Each opened form carries one random submission key. Sending that form again, by a double click or a retry, records it only once. Reusing the key with changed details is refused with a message that links back to the account, so the user can check whether the first attempt was saved. Opening the form again starts a new key.
+- A successful save opens the account page with the updated balance. Transaction history, editing, and deletion are later milestones.
 
 ## Current Dashboard flow
 
@@ -69,7 +77,7 @@ flowchart TD
     Logout --> Auth
 ```
 
-## Planned transaction creation, editing, and deletion
+## Planned transaction editing and deletion
 
 ```mermaid
 flowchart TD

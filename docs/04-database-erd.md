@@ -1,6 +1,6 @@
 # Planned PostgreSQL database ERD
 
-**Status: `accounts` (Accounts MVP) and `transactions` (Phase 5.2) are implemented as migrations. Categories, budgets, and bills remain proposals; their fields and constraints may still change.**
+**Status: `accounts` (Accounts MVP), `transactions` (Phase 5.2), and `transaction_submissions` (Phase 5.3) are implemented as migrations. Categories, budgets, and bills remain proposals; their fields and constraints may still change.**
 
 An entity is a kind of record, such as an account. A table stores those records. A primary key (`PK`) identifies one row, and a foreign key (`FK`) points to a related row. A unique key (`UK`) prevents duplicate values.
 
@@ -17,6 +17,8 @@ erDiagram
     ACCOUNTS ||--o{ BILLS : planned_payment_account
     CATEGORIES ||--o{ BILLS : planned_expense_category
     TRANSACTIONS o|--o| BILLS : settles
+    USERS ||--o{ TRANSACTION_SUBMISSIONS : submits
+    TRANSACTIONS |o--o| TRANSACTION_SUBMISSIONS : created_by
 
     USERS {
         bigint id PK
@@ -56,6 +58,14 @@ erDiagram
         integer lock_version "optimistic concurrency, default 0"
         timestamp created_at
         timestamp updated_at
+    }
+    TRANSACTION_SUBMISSIONS {
+        bigint id PK
+        bigint user_id FK "UK with idempotency_key"
+        uuid idempotency_key "one per opened form"
+        char request_hash "HMAC-SHA-256 of account and details"
+        bigint transaction_id FK "nullable; SET NULL on delete"
+        timestamp created_at
     }
     BUDGETS {
         bigint id PK
@@ -113,13 +123,21 @@ erDiagram
 - **Checks:**
   - On PostgreSQL, CHECK constraints enforce `type IN ('income', 'expense')`, the amount range, and `lock_version >= 0`. SQLite, used only for local tests, has no such checks.
   - `numeric(12,0)` **rounds** fractional input (`1.4` is stored as `1`), so the database alone is not enough.
-  - From Phase 5.3, server validation must accept only canonical whole-yen strings (`1` to `999999999999`, no sign, decimals, or leading zeros), `income` or `expense`, a real non-future date, and a note of at most 255 characters, before anything reaches the database.
+  - Since Phase 5.3, server validation accepts only canonical whole-yen strings (`1` to `999999999999`, no sign, decimals, or leading zeros), `income` or `expense`, a real `Y-m-d` date no later than today in Japan (`Asia/Tokyo`), and a note of at most 255 characters, before anything reaches the database.
 - **`lock_version`:** for the edit workflow (Phase 5.5). An update must name the version it read, so a stale edit is refused instead of silently overwriting.
-- **Not yet added:**
-  - `category_id`, in Phase 6, together with the categories table
-  - the idempotency record for repeated create requests, in Phase 5.3, together with the create workflow
+- **Not yet added:** `category_id`, in Phase 6, together with the categories table.
 - **Dates:** `transaction_date` is written and read as a `Y-m-d` string, deliberately without a Laravel date cast. Such a cast would write a time that SQLite keeps and PostgreSQL drops. Like `accounts`, `transactions` uses Laravel's `timestamps()` for record changes.
 - **Indexes:** `(user_id, transaction_date, id)` for history, and `(account_id, user_id)` for balances.
+
+## Implemented schema notes (Phase 5.3)
+
+- **Current balance:** opening balance + SUM(income) − SUM(expense). The database sums each account's transactions in the same query that loads the accounts (`withActivityTotals()`), and PHP adds them with exact `BigInteger` arithmetic. The result is a whole-yen string and may exceed 12 digits.
+- **`transaction_submissions`:** one row per submitted "record transaction" form.
+  - Columns: `user_id` (cascade on user delete), `idempotency_key` (UUID, made once per opened form by the browser), `request_hash` (HMAC-SHA-256, keyed with the application key, of the account and submitted details, so the row does not keep a guessable fingerprint of a deleted transaction), `transaction_id` (`SET NULL` when the transaction is deleted), and `created_at`.
+  - The unique key `(user_id, idempotency_key)` lets only one request claim a key. The claim and the transaction are written in one database transaction, so a double click, a retry, or two simultaneous requests create at most one transaction.
+  - The same key with the same details records nothing new. The same key with different details is refused with a validation error.
+  - A row outlives its transaction, so a late replay cannot recreate a deleted transaction. Rows are not yet pruned; retention can be decided later. `transaction_id` is indexed, so deleting a transaction does not scan the table.
+  - Rotating `APP_KEY` changes the hash, so replaying a form submitted before the rotation is refused as different details rather than recorded twice.
 
 ## JPY representation rules
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,6 +15,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::resource('accounts', AccountController::class)->only(['index', 'create', 'store', 'show']);
+
+    // The account comes only from the URL and is looked up among the signed-in user's own accounts.
+    Route::resource('accounts.transactions', TransactionController::class)->only(['create', 'store']);
 });
 
 require __DIR__.'/settings.php';
