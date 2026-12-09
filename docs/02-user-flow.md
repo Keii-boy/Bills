@@ -15,7 +15,7 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 - **Record transaction** opens a form for that account only. The account comes from the URL and must belong to the signed-in user; any other account answers 404 before input is checked.
 - The form takes a type (expense by default, or income), a positive whole-yen amount, a date (today in Japan by default, never later, and not before 1 January 1900), and an optional note of up to 255 characters. A validation error keeps the entered values and moves focus to the first invalid field.
 - Each opened form carries one random submission key. Sending that form again, by a double click or a retry, records it only once. Reusing the key with changed details is refused with a message that links back to the account, so the user can check whether the first attempt was saved. Opening the form again starts a new key.
-- A successful save opens the account page with the updated balance and the new transaction at the top of its history. Editing and deletion are later milestones.
+- A successful save opens the account page with the updated balance and the new transaction at the top of its history.
 
 ## Current transaction history flow (Phase 5.4)
 
@@ -23,6 +23,15 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 - Each row shows the note (or the type when there is no note), the date, the type in words, and the amount with its direction, such as `+¥2,000` or `-¥1,200`. The direction is never shown by colour alone.
 - Twenty transactions are shown at a time. **Older** and **Newer** move through the history without losing or repeating a row, even when new transactions are recorded meanwhile. A page link that was altered by hand answers 404; a well-formed link that points past either end of the history returns to the newest page. Known limit: a page link contains the date and internal id of the transaction at the page boundary in readable form (no amount or note), so these appear in browser history and server access logs.
 - With no transactions, the section says so and links to **Record transaction**.
+
+## Current transaction editing and deletion flow (Phase 5.5)
+
+- Each history row links to that transaction's edit form. The account and the transaction both come from the URL; the transaction must belong to that account and to the signed-in user. Anything else, including a transaction of the user's other account, answers 404 before input is checked.
+- The edit form has the same fields and rules as the record form, filled with the saved values. **Save changes** returns to the account page with the updated balance. **Cancel** returns without saving.
+- The form carries the version of the transaction it was opened from. If the transaction changed since then, for example in another tab, the save is refused: nothing is changed, the entered values stay in the form, and a message links to the latest version. Sending exactly the same changes twice is accepted once and not reported as a conflict.
+- **Delete transaction** is on the edit form only. It opens a confirmation that states the balance effect, such as "Deleting this ¥1,200 expense raises the balance by ¥1,200", and that it cannot be undone. The delete is refused in the same way if the transaction changed after the form was opened. Saving or deleting a transaction that another tab has already deleted answers 404, and nothing is written. If the other tab's delete finishes during this tab's delete, this tab simply returns to the account page.
+- Deletion is permanent. The submission key of the form that first recorded the transaction is kept, so resending that old form does not record the transaction again.
+- Bill payments do not exist yet. When they do, a linked payment must be undone before its transaction can be edited or deleted, as planned below.
 
 ## Current Dashboard flow
 
@@ -84,7 +93,9 @@ flowchart TD
     Logout --> Auth
 ```
 
-## Planned transaction editing and deletion
+## Planned transaction editing and deletion with bill payments
+
+The edit and delete paths exist since Phase 5.5. The linked-payment check below arrives with bill payments.
 
 ```mermaid
 flowchart TD
@@ -97,12 +108,12 @@ flowchart TD
     Errors --> Return[Return to the appropriate form if allowed]
     Validate -->|Yes| Save[Create or update the owned transaction]
     Save --> Updated[Show updated account balance and history]
-    History --> Delete[Request transaction deletion]
+    Edit --> Delete[Request transaction deletion]
     Delete --> Confirm{Confirm deletion and its balance effect?}
-    Confirm -->|Cancel| History
+    Confirm -->|Cancel| Edit
     Confirm -->|Confirm| Check{Owned record and no linked bill payment?}
     Check -->|No| Refuse[Deny deletion; linked payments require undo-payment workflow]
-    Refuse --> History
+    Refuse --> Edit
     Check -->|Yes| Remove[Delete transaction]
     Remove --> Updated
 ```

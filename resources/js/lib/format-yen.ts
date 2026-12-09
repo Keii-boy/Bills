@@ -8,3 +8,12 @@ export function formatYen(amount: string): string {
 export function formatSignedYen(type: 'income' | 'expense', amount: string): string {
     return type === 'income' ? `+${formatYen(amount)}` : formatYen(`-${amount}`);
 }
+
+/** What deleting a transaction does to its account's balance, in words. */
+export function describeDeletion(type: 'income' | 'expense', amount: string): string {
+    const yen = formatYen(amount);
+
+    return type === 'income'
+        ? `Deleting this ${yen} income lowers the balance by ${yen}.`
+        : `Deleting this ${yen} expense raises the balance by ${yen}.`;
+}

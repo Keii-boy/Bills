@@ -1,11 +1,15 @@
 export type TransactionType = 'income' | 'expense';
 
-export type TransactionFormData = {
+/** A transaction's own fields, shared by the record and edit forms. */
+export type TransactionFieldValues = {
     type: TransactionType;
     /** Whole yen as typed. It stays a string all the way to the server, so no digit is lost to a JavaScript number. */
     amount: string;
     transaction_date: string;
     note: string;
+};
+
+export type TransactionFormData = TransactionFieldValues & {
     /** One random key per opened form. The server records a form with the same key only once. */
     idempotency_key: string;
 };
