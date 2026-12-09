@@ -1,3 +1,4 @@
+import { type TransactionType } from '@/lib/transaction-form';
 import { LucideIcon } from 'lucide-react';
 
 export interface Auth {
@@ -16,6 +17,21 @@ export interface AccountBalanceLink extends AccountBalance {
 export interface Account extends AccountBalance {
     id: number;
     opening_balance: string;
+}
+
+export interface TransactionRow {
+    id: number;
+    type: TransactionType;
+    /** Positive whole yen as a string. */
+    amount: string;
+    /** A calendar date in Japan, "YYYY-MM-DD". */
+    transaction_date: string;
+    note: string | null;
+}
+
+export interface TransactionHistory {
+    data: TransactionRow[];
+    links: { newer: string | null; older: string | null };
 }
 
 export interface BreadcrumbItem {

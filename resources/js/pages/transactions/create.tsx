@@ -12,6 +12,7 @@ import { type FormEventHandler, useEffect, useRef, useState } from 'react';
 interface CreateTransactionProps {
     account: { id: number; name: string };
     today: string;
+    earliest_date: string;
     links: { account: string; store: string };
 }
 
@@ -20,7 +21,7 @@ const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
     { value: 'income', label: 'Income' },
 ];
 
-export default function CreateTransaction({ account, today, links }: CreateTransactionProps) {
+export default function CreateTransaction({ account, today, earliest_date, links }: CreateTransactionProps) {
     // One submission key for this opened form. It survives validation errors, so a corrected retry still counts once.
     const [initialData] = useState(() => initialTransactionForm(today));
     const { data, setData, post, processing, errors } = useForm(initialData);
@@ -161,6 +162,7 @@ export default function CreateTransaction({ account, today, links }: CreateTrans
                                     type="date"
                                     className="tabular-nums"
                                     value={data.transaction_date}
+                                    min={earliest_date}
                                     max={today}
                                     onChange={(event) => setData('transaction_date', event.target.value)}
                                     required

@@ -18,6 +18,9 @@ class Transaction extends Model
 
     public const TYPES = [self::TYPE_INCOME, self::TYPE_EXPENSE];
 
+    /** The earliest transaction date accepted from a form. */
+    public const EARLIEST_DATE = '1900-01-01';
+
     /** Transaction dates are calendar days in Japan. The application clock itself stays in UTC. */
     public const DATE_TIMEZONE = 'Asia/Tokyo';
 

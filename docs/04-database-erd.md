@@ -123,11 +123,11 @@ erDiagram
 - **Checks:**
   - On PostgreSQL, CHECK constraints enforce `type IN ('income', 'expense')`, the amount range, and `lock_version >= 0`. SQLite, used only for local tests, has no such checks.
   - `numeric(12,0)` **rounds** fractional input (`1.4` is stored as `1`), so the database alone is not enough.
-  - Since Phase 5.3, server validation accepts only canonical whole-yen strings (`1` to `999999999999`, no sign, decimals, or leading zeros), `income` or `expense`, a real `Y-m-d` date no later than today in Japan (`Asia/Tokyo`), and a note of at most 255 characters, before anything reaches the database.
+  - Since Phase 5.3, server validation accepts only canonical whole-yen strings (`1` to `999999999999`, no sign, decimals, or leading zeros), `income` or `expense`, a real `Y-m-d` date from 1900-01-01 (PHP accepts year 0000, which PostgreSQL rejects) to today in Japan (`Asia/Tokyo`), and a note of at most 255 characters, before anything reaches the database.
 - **`lock_version`:** for the edit workflow (Phase 5.5). An update must name the version it read, so a stale edit is refused instead of silently overwriting.
 - **Not yet added:** `category_id`, in Phase 6, together with the categories table.
 - **Dates:** `transaction_date` is written and read as a `Y-m-d` string, deliberately without a Laravel date cast. Such a cast would write a time that SQLite keeps and PostgreSQL drops. Like `accounts`, `transactions` uses Laravel's `timestamps()` for record changes.
-- **Indexes:** `(user_id, transaction_date, id)` for history, and `(account_id, user_id)` for balances.
+- **Indexes:** `(user_id, transaction_date, id)` for history across accounts, and `(account_id, user_id)` for balances and the per-account history (Phase 5.4), which sorts that account's rows by `transaction_date desc, id desc`. A dedicated `(account_id, transaction_date, id)` index can be added if an account grows large.
 
 ## Implemented schema notes (Phase 5.3)
 
