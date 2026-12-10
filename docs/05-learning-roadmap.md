@@ -42,6 +42,8 @@ Planned automated tests: first-time setup, category setup/skip, whole-yen openin
 
 This milestone gives transactions a valid account and optional category without requiring a dashboard.
 
+**Progress:** accounts are implemented. Since Phase 6.1, users can add, rename, archive and restore income and expense categories. Still to come: choosing a category on a transaction (Phase 6.2) and the first-time category prompt with skip (Phase 6.3).
+
 ### 6. Transactions — complete the first functional milestone
 
 Implement expense entry first and show the recalculated balance on the account page. Then extend to income, history/filtering, editing, and a separate confirmed-delete action. Use positive whole-yen amounts, explicit income/expense types, and optional matching categories. Reject future transaction dates; reminders will cover future commitments.

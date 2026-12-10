@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,11 @@ Route::middleware(['auth'])->group(function () {
 
     // The account comes only from the URL and is looked up among the signed-in user's own accounts.
     Route::resource('accounts.transactions', TransactionController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
+
+    // A category is looked up only among the signed-in user's own categories. Categories are archived, never deleted.
+    Route::resource('categories', CategoryController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+    Route::patch('categories/{category}/archive', [CategoryController::class, 'archive'])->name('categories.archive');
+    Route::patch('categories/{category}/restore', [CategoryController::class, 'restore'])->name('categories.restore');
 });
 
 require __DIR__.'/settings.php';
