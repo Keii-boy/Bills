@@ -1,3 +1,4 @@
+import { type CategoryType } from '@/lib/category-form';
 import { type TransactionType } from '@/lib/transaction-form';
 import { LucideIcon } from 'lucide-react';
 
@@ -17,6 +18,13 @@ export interface AccountBalanceLink extends AccountBalance {
 export interface Account extends AccountBalance {
     id: number;
     opening_balance: string;
+}
+
+export interface Category {
+    id: number;
+    name: string;
+    type: CategoryType;
+    is_archived: boolean;
 }
 
 export interface TransactionRow {

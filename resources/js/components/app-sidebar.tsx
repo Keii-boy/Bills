@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutDashboard, Wallet } from 'lucide-react';
+import { BookOpen, Folder, LayoutDashboard, Tag, Wallet } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -28,6 +28,12 @@ const mainNavItems: NavItem[] = [
         icon: Wallet,
         matchChildren: true,
         // Private financial pages are never prefetched, so no cached copy can outlive a logout or user switch.
+    },
+    {
+        title: 'Categories',
+        url: '/categories',
+        icon: Tag,
+        matchChildren: true,
     },
 ];
 
