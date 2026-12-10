@@ -31,6 +31,16 @@ export interface TransactionRow {
     edit_url: string;
 }
 
+export interface CategoryRow {
+    id: number;
+    name: string;
+    type: TransactionType;
+    archived: boolean;
+    edit_url: string;
+    archive_url: string;
+    restore_url: string;
+}
+
 export interface TransactionHistory {
     data: TransactionRow[];
     links: { newer: string | null; older: string | null };

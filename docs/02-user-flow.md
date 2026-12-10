@@ -33,6 +33,14 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 - Deletion is permanent. The submission key of the form that first recorded the transaction is kept, so resending that old form does not record the transaction again.
 - Bill payments do not exist yet. When they do, a linked payment must be undone before its transaction can be edited or deleted, as planned below.
 
+## Current categories flow (Phase 6.1)
+
+- **Categories** in the sidebar lists the user's expense and income categories, in name order, with archived ones in their own section. The page explains that categories are optional and that a transaction without one still counts toward its account balance.
+- **Add** opens a form with the type (expense or income; it cannot be changed later) and a name of up to 50 characters on one line, with at least one visible letter, number or symbol. A name must be new for that user and type, ignoring letter case; archived categories keep their names.
+- **Rename** changes only the name. **Archive** hides a category from future choices without deleting it, and **Restore** brings it back; both are safe to repeat. The row then moves to the other list, keyboard focus follows it to its Restore or Archive button, and the change is announced to screen readers. Categories cannot be deleted.
+- Another user's category, or a malformed id, answers 404 on every category page and action.
+- Transactions cannot be given a category yet. That arrives in Phase 6.2.
+
 ## Current Dashboard flow
 
 - The Dashboard shows the sum of the signed-in user's current account balances and links each row to its account details. Laravel uses the same balance value as Accounts and sends both the total and the row balances as exact whole-yen strings.

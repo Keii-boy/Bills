@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -49,7 +50,7 @@ class BrowserPrivacyTest extends TestCase
 
         $user = User::factory()->create();
 
-        foreach (['/dashboard', '/accounts', '/accounts/create', '/settings/profile', '/settings/password'] as $path) {
+        foreach (['/dashboard', '/accounts', '/accounts/create', '/categories', '/categories/create', '/settings/profile', '/settings/password'] as $path) {
             $this->assertPrivateNoStore($this->actingAs($user)->get($path)->assertOk());
         }
 
@@ -211,6 +212,37 @@ class BrowserPrivacyTest extends TestCase
         $this->assertSame(0, $fresh->lock_version);
     }
 
+    public function test_the_category_edit_page_is_private_and_stale_category_writes_change_nothing(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->for($user)->create(['name' => 'Food']);
+        $archived = Category::factory()->for($user)->archived()->create(['name' => 'Old hobby']);
+
+        $page = $this->actingAs($user)->get('https://bills.test'.route('categories.edit', $category, absolute: false))->assertOk();
+        $this->assertPrivateNoStore($page);
+        $this->assertTrue($page->inertiaPage()['encryptHistory']);
+
+        $this->markerFor($user);
+        $stale = [HandleInertiaRequests::SESSION_HEADER => self::STALE_MARKER, 'X-Inertia' => 'true'];
+        $writes = [
+            fn () => $this->post(route('categories.store'), ['type' => 'expense', 'name' => 'Rent']),
+            fn () => $this->put(route('categories.update', $category), ['name' => 'Groceries']),
+            fn () => $this->patch(route('categories.archive', $category)),
+            fn () => $this->patch(route('categories.restore', $archived)),
+        ];
+
+        foreach ($writes as $write) {
+            $this->actingAs($user)->withHeaders($stale);
+            $response = $write();
+            $response->assertStatus(409)->assertHeader(HandleInertiaRequests::STALE_HEADER, '1');
+            $this->assertPrivateNoStore($response);
+        }
+
+        $this->assertSame(['Food', 'Old hobby'], $user->categories()->orderBy('id')->pluck('name')->all());
+        $this->assertNull($category->fresh()->archived_at);
+        $this->assertNotNull($archived->fresh()->archived_at);
+    }
+
     public function test_switching_from_user_a_to_user_b_rejects_writes_from_user_a_pages(): void
     {
         $userA = User::factory()->create();
@@ -268,7 +300,7 @@ class BrowserPrivacyTest extends TestCase
         $this->app->make(HttpKernel::class);
         $router = $this->app['router'];
 
-        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'accounts.transactions.update', 'accounts.transactions.destroy', 'logout'] as $name) {
+        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'accounts.transactions.update', 'accounts.transactions.destroy', 'categories.store', 'categories.update', 'categories.archive', 'categories.restore', 'logout'] as $name) {
             $middleware = $router->gatherRouteMiddleware($router->getRoutes()->getByName($name));
             $privacy = array_search(HandleInertiaRequests::class, $middleware, true);
             $authentication = array_search(Authenticate::class, $middleware, true);

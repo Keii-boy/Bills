@@ -1,6 +1,6 @@
 # Planned PostgreSQL database ERD
 
-**Status: `accounts` (Accounts MVP), `transactions` (Phase 5.2), and `transaction_submissions` (Phase 5.3) are implemented as migrations. Categories, budgets, and bills remain proposals; their fields and constraints may still change.**
+**Status: `accounts` (Accounts MVP), `transactions` (Phase 5.2), `transaction_submissions` (Phase 5.3), and `categories` (Phase 6.1) are implemented as migrations. Transactions do not reference categories yet (Phase 6.2). Budgets and bills remain proposals; their fields and constraints may still change.**
 
 An entity is a kind of record, such as an account. A table stores those records. A primary key (`PK`) identifies one row, and a foreign key (`FK`) points to a related row. A unique key (`UK`) prevents duplicate values.
 
@@ -40,17 +40,17 @@ erDiagram
     CATEGORIES {
         bigint id PK
         bigint user_id FK
-        varchar name
-        varchar type
-        boolean is_archived
-        timestamptz created_at
-        timestamptz updated_at
+        varchar name "max 50; unique per user and type, ignoring case"
+        varchar type "income or expense; never changes"
+        timestamp archived_at "nullable; set when archived"
+        timestamp created_at
+        timestamp updated_at
     }
     TRANSACTIONS {
         bigint id PK
         bigint user_id FK
         bigint account_id FK
-        bigint category_id FK "nullable; planned for Phase 6"
+        bigint category_id FK "nullable; planned for Phase 6.2"
         varchar type "income or expense"
         numeric amount "numeric(12,0), 1..999999999999"
         date transaction_date
@@ -125,9 +125,17 @@ erDiagram
   - `numeric(12,0)` **rounds** fractional input (`1.4` is stored as `1`), so the database alone is not enough.
   - Since Phase 5.3, server validation accepts only canonical whole-yen strings (`1` to `999999999999`, no sign, decimals, or leading zeros), `income` or `expense`, a real `Y-m-d` date from 1900-01-01 (PHP accepts year 0000, which PostgreSQL rejects) to today in Japan (`Asia/Tokyo`), and a note of at most 255 characters, before anything reaches the database.
 - **`lock_version`:** used by edit and delete since Phase 5.5. Both must name the version the form read. The check and the write are one statement (`UPDATE ... SET lock_version = lock_version + 1 ... WHERE id = ? AND account_id = ? AND user_id = ? AND lock_version = ?`, or the matching `DELETE`), so a stale edit or delete changes no row and is refused instead of silently overwriting. Deleting a transaction keeps its `transaction_submissions` row and sets its `transaction_id` to NULL, so an old form cannot record it again.
-- **Not yet added:** `category_id`, in Phase 6, together with the categories table.
+- **Not yet added:** `category_id`, in Phase 6.2. The categories table exists since Phase 6.1.
 - **Dates:** `transaction_date` is written and read as a `Y-m-d` string, deliberately without a Laravel date cast. Such a cast would write a time that SQLite keeps and PostgreSQL drops. Like `accounts`, `transactions` uses Laravel's `timestamps()` for record changes.
 - **Indexes:** `(user_id, transaction_date, id)` for history across accounts, and `(account_id, user_id)` for balances and the per-account history (Phase 5.4), which sorts that account's rows by `transaction_date desc, id desc`. A dedicated `(account_id, transaction_date, id)` index can be added if an account grows large.
+
+## Implemented schema notes (Phase 6.1)
+
+- **`categories`:** `id`, `user_id` (deleted with the user), `name` (`varchar(50)`), `type`, `archived_at` (NULL while in use), and timestamps.
+- **Owner and type key:** a unique key on `(id, user_id, type)`. In Phase 6.2, a composite foreign key from `transactions (category_id, user_id, type)` will reference it. The database will then refuse another user's category, and a category whose type differs from the transaction's, without any cross-table CHECK. This is why a category's type never changes after creation.
+- **Names:** a unique expression index on `(user_id, type, lower(name))`. One user cannot have two expense categories called `Food` and `food`; an archived category still holds its name, so restoring it never clashes. The request checks the same rule first with the database's own `lower()`. A duplicate that slips past the check between two simultaneous requests is refused by the index and reported as the same validation error. `lower()` folds only ASCII letters on SQLite, which is used only for local tests. On PostgreSQL, folding of other scripts depends on the database locale (CI uses `en_US.utf8`, which folds them).
+- **Checks:** on PostgreSQL, `type IN ('income', 'expense')` and a name that is not blank after trimming spaces. Validation is stricter: a name is one line of at most 50 characters with at least one letter, number, punctuation mark or symbol, and without control characters, line or paragraph separators, bidi marks and controls, or invisible characters such as zero-width spaces. Characters that render blank (Hangul fillers, the blank Braille pattern) do not count as visible.
+- **Archive, not delete:** there is no delete route. Archive and restore set or clear `archived_at` and are safe to repeat. Each user may have at most 100 categories of each type, archived ones included (an application limit, checked before the insert: simultaneous requests can push the count above it; the extra categories remain, and no more of that type can then be added).
 
 ## Implemented schema notes (Phase 5.3)
 
