@@ -79,6 +79,10 @@ class TransactionRoutesTest extends TestCase
                 ->where('links', [
                     'account' => '/accounts/'.$account->id,
                     'store' => '/accounts/'.$account->id.'/transactions',
+                    'add_category' => [
+                        'income' => '/categories/create?type=income',
+                        'expense' => '/categories/create?type=expense',
+                    ],
                 ]),
         );
     }
@@ -143,6 +147,7 @@ class TransactionRoutesTest extends TestCase
             'amount' => '1200',
             'transaction_date' => '2026-12-09',
             'note' => 'Synthetic groceries',
+            'category_id' => null,
         ], JSON_THROW_ON_ERROR));
         $this->assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $storedHash);
         $this->assertNotSame($plainHash, $storedHash);

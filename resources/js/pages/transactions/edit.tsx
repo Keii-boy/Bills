@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import AppLayout from '@/layouts/app-layout';
 import { describeDeletion } from '@/lib/format-yen';
-import { type TransactionType } from '@/lib/transaction-form';
+import { type CategoryChoices, type TransactionType } from '@/lib/transaction-form';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { type FormEventHandler, useEffect, useRef, useState } from 'react';
 
@@ -17,20 +17,23 @@ interface EditTransactionProps {
         amount: string;
         transaction_date: string;
         note: string | null;
+        category_id: number | null;
         lock_version: number;
     };
+    categories: CategoryChoices;
     today: string;
     earliest_date: string;
-    links: { account: string; edit: string; update: string; destroy: string };
+    links: { account: string; edit: string; update: string; destroy: string; add_category: Record<TransactionType, string> };
 }
 
-export default function EditTransaction({ account, transaction, today, earliest_date, links }: EditTransactionProps) {
+export default function EditTransaction({ account, transaction, categories, today, earliest_date, links }: EditTransactionProps) {
     // lock_version is the version this page was opened with. The server refuses a save or delete if it has changed.
     const { data, setData, put, processing, errors, clearErrors } = useForm({
         type: transaction.type,
         amount: transaction.amount,
         transaction_date: transaction.transaction_date,
         note: transaction.note ?? '',
+        category_id: transaction.category_id === null ? '' : String(transaction.category_id),
         lock_version: transaction.lock_version,
     });
     const deletion = useForm({ lock_version: transaction.lock_version });
@@ -140,6 +143,8 @@ export default function EditTransaction({ account, transaction, today, earliest_
                                     processing={busy}
                                     today={today}
                                     earliestDate={earliest_date}
+                                    categories={categories}
+                                    addCategoryLinks={links.add_category}
                                     onChange={(changes) => setData({ ...data, ...changes })}
                                 />
                             </div>

@@ -6,7 +6,9 @@ use App\Http\Requests\Transactions\DestroyTransactionRequest;
 use App\Http\Requests\Transactions\StoreTransactionRequest;
 use App\Http\Requests\Transactions\UpdateTransactionRequest;
 use App\Models\Account;
+use App\Models\Category;
 use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,11 +26,13 @@ class TransactionController extends Controller
 
         return Inertia::render('transactions/create', [
             'account' => ['id' => $ownedAccount->id, 'name' => $ownedAccount->name],
+            'categories' => $this->categoryChoices($request->user()),
             'today' => Transaction::today(),
             'earliest_date' => Transaction::EARLIEST_DATE,
             'links' => [
                 'account' => route('accounts.show', $ownedAccount, absolute: false),
                 'store' => route('accounts.transactions.store', $ownedAccount, absolute: false),
+                ...$this->addCategoryLinks(),
             ],
         ]);
     }
@@ -55,7 +59,8 @@ class TransactionController extends Controller
             ]);
 
             if ($claimed === 1) {
-                $transaction = new Transaction($details);
+                // forceFill: category_id is not fillable, and every value here has passed validation and the owner check.
+                $transaction = (new Transaction)->forceFill($details);
                 $transaction->user()->associate($user);
                 $transaction->account()->associate($account);
                 $transaction->save();
@@ -104,8 +109,10 @@ class TransactionController extends Controller
                 'amount' => $ownedTransaction->amount,
                 'transaction_date' => $ownedTransaction->transaction_date,
                 'note' => $ownedTransaction->note,
+                'category_id' => $ownedTransaction->category_id,
                 'lock_version' => $ownedTransaction->lock_version,
             ],
+            'categories' => $this->categoryChoices($request->user(), $ownedTransaction->category_id),
             'today' => Transaction::today(),
             'earliest_date' => Transaction::EARLIEST_DATE,
             'links' => [
@@ -113,6 +120,7 @@ class TransactionController extends Controller
                 'edit' => route('accounts.transactions.edit', [$ownedAccount, $ownedTransaction], absolute: false),
                 'update' => $transactionUrl,
                 'destroy' => $transactionUrl,
+                ...$this->addCategoryLinks(),
             ],
         ]);
     }
@@ -180,13 +188,52 @@ class TransactionController extends Controller
             ->where('lock_version', $lockVersion);
     }
 
-    /** @param array{type: string, amount: string, transaction_date: string, note: string|null} $details */
+    /** @param array{type: string, amount: string, transaction_date: string, note: string|null, category_id: int|null} $details */
     private function hasDetails(Transaction $transaction, array $details): bool
     {
         return $transaction->type === $details['type']
             && $transaction->amount === $details['amount']
             && $transaction->transaction_date === $details['transaction_date']
-            && $transaction->note === $details['note'];
+            && $transaction->note === $details['note']
+            && $transaction->category_id === $details['category_id'];
+    }
+
+    /**
+     * The categories a form may offer, by type and in name order: the user's active ones, plus on an edit the
+     * transaction's current category if it has been archived since, so the form can keep it.
+     *
+     * @return array<string, list<array{id: int, name: string, archived: bool}>>
+     */
+    private function categoryChoices(User $user, ?int $currentCategoryId = null): array
+    {
+        $categories = $user->categories()
+            ->select(['id', 'name', 'type', 'archived_at'])
+            ->where(fn (Builder $query) => $query
+                ->whereNull('archived_at')
+                ->when($currentCategoryId !== null, fn (Builder $query) => $query->orWhere('id', $currentCategoryId)))
+            ->orderByRaw('lower(name)')
+            ->orderBy('id')
+            ->get();
+
+        $choices = array_fill_keys(Category::TYPES, []);
+
+        foreach ($categories as $category) {
+            $choices[$category->type][] = ['id' => $category->id, 'name' => $category->name, 'archived' => $category->isArchived()];
+        }
+
+        return $choices;
+    }
+
+    /** @return array{add_category: array<string, string>} */
+    private function addCategoryLinks(): array
+    {
+        $links = [];
+
+        foreach (Category::TYPES as $type) {
+            $links[$type] = route('categories.create', ['type' => $type], absolute: false);
+        }
+
+        return ['add_category' => $links];
     }
 
     /**

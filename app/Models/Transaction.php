@@ -32,7 +32,8 @@ class Transaction extends Model
     }
 
     /**
-     * account_id is deliberately not fillable: it is set only after the account is confirmed to belong to the user.
+     * account_id and category_id are deliberately not fillable: each is set only after it is confirmed to belong to the
+     * user.
      */
     protected $fillable = [
         'type',
@@ -55,6 +56,12 @@ class Transaction extends Model
         return $this->belongsTo(Account::class);
     }
 
+    /** The optional category. The database guarantees it has the same owner and type as the transaction. */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
     protected function casts(): array
     {
         return [
@@ -63,6 +70,7 @@ class Transaction extends Model
             // transaction_date is deliberately not cast. A date cast would write "Y-m-d H:i:s", which SQLite keeps as
             // text while PostgreSQL drops the time, so the same query could match differently. It stays a "Y-m-d" string.
             'lock_version' => 'integer',
+            'category_id' => 'integer',
         ];
     }
 }

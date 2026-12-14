@@ -102,6 +102,12 @@ export default function ShowAccount({ account, transactions, links }: ShowAccoun
                                                 </time>
                                                 {' · '}
                                                 {TYPE_LABELS[transaction.type]}
+                                                {transaction.category !== null && (
+                                                    <>
+                                                        {' · '}
+                                                        <bdi>{transaction.category}</bdi>
+                                                    </>
+                                                )}
                                             </span>
                                         </Link>
                                     </li>

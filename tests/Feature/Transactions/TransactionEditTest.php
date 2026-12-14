@@ -108,6 +108,7 @@ class TransactionEditTest extends TestCase
                     'amount' => '1200',
                     'transaction_date' => '2026-12-01',
                     'note' => null,
+                    'category_id' => null,
                     'lock_version' => 0,
                 ])
                 ->where('today', '2026-12-09')
@@ -117,6 +118,10 @@ class TransactionEditTest extends TestCase
                     'edit' => $base.'/edit',
                     'update' => $base,
                     'destroy' => $base,
+                    'add_category' => [
+                        'income' => '/categories/create?type=income',
+                        'expense' => '/categories/create?type=expense',
+                    ],
                 ]),
         );
     }

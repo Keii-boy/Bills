@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createIdempotencyKey, initialTransactionForm } from '../../resources/js/lib/transaction-form.ts';
+import { categoryForType, createIdempotencyKey, initialTransactionForm } from '../../resources/js/lib/transaction-form.ts';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -12,6 +12,7 @@ test('a new form starts as an expense on the given date with an empty string amo
         amount: '',
         transaction_date: '2026-12-09',
         note: '',
+        category_id: '',
         idempotency_key: 'synthetic-key',
     });
     assert.equal(typeof form.amount, 'string');
@@ -56,4 +57,31 @@ test('pages without crypto.randomUUID still get a random version 4 UUID from get
         },
     };
     assert.equal(createIdempotencyKey(fixed), 'ffffffff-ffff-4fff-bfff-ffffffffffff');
+});
+
+test('changing the type keeps a category only if it has the new type', () => {
+    const choices = {
+        expense: [
+            { id: 3, name: 'Food', archived: false },
+            { id: 7, name: 'Old', archived: true },
+        ],
+        income: [{ id: 5, name: 'Salary', archived: false }],
+    };
+
+    assert.equal(categoryForType(choices, 'income', '3'), '');
+    assert.equal(categoryForType(choices, 'expense', '3'), '3');
+    assert.equal(categoryForType(choices, 'expense', '7'), '7');
+    assert.equal(categoryForType(choices, 'income', '5'), '5');
+    assert.equal(categoryForType(choices, 'expense', ''), '');
+    // Ids are compared exactly, never by numeric prefix.
+    assert.equal(categoryForType(choices, 'expense', '30'), '');
+    assert.equal(categoryForType({ expense: [], income: [] }, 'expense', '3'), '');
+});
+
+test('a category no longer offered after the list reloads is cleared', () => {
+    // The form kept id 3 after a refused save, but Food was archived meanwhile and the server no longer lists it.
+    const reloaded = { expense: [{ id: 4, name: 'Travel', archived: false }], income: [] };
+
+    assert.equal(categoryForType(reloaded, 'expense', '3'), '');
+    assert.equal(categoryForType(reloaded, 'expense', '4'), '4');
 });

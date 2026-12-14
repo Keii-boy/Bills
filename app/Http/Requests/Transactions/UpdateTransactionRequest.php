@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Transactions;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class UpdateTransactionRequest extends FormRequest
 {
@@ -21,10 +22,11 @@ class UpdateTransactionRequest extends FormRequest
         ];
     }
 
-    /** @return array{type: string, amount: string, transaction_date: string, note: string|null} */
-    public function details(): array
+    /** @return array<int, callable(Validator): void> */
+    public function after(): array
     {
-        return self::transactionDetails($this->validated());
+        // The transaction's current category stays allowed even if it was archived since it was chosen.
+        return [fn (Validator $validator) => $this->checkCategory($validator, $this->ownedTransaction()->category_id)];
     }
 
     public function lockVersion(): int
