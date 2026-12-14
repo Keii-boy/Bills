@@ -88,6 +88,7 @@ class TransactionHistoryTest extends TestCase
                     'amount' => '999999999999',
                     'transaction_date' => '2026-12-02',
                     'note' => 'Synthetic salary',
+                    'category' => null,
                     'edit_url' => '/accounts/'.$cash->id.'/transactions/'.$salary->id.'/edit',
                 ],
                 [
@@ -96,6 +97,7 @@ class TransactionHistoryTest extends TestCase
                     'amount' => '1200',
                     'transaction_date' => '2026-12-01',
                     'note' => null,
+                    'category' => null,
                     'edit_url' => '/accounts/'.$cash->id.'/transactions/'.$lunch->id.'/edit',
                 ],
             ]),

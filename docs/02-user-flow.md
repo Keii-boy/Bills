@@ -39,7 +39,15 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 - **Add** opens a form with the type (expense or income; it cannot be changed later) and a name of up to 50 characters on one line, with at least one visible letter, number or symbol. A name must be new for that user and type, ignoring letter case; archived categories keep their names.
 - **Rename** changes only the name. **Archive** hides a category from future choices without deleting it, and **Restore** brings it back; both are safe to repeat. The row then moves to the other list, keyboard focus follows it to its Restore or Archive button, and the change is announced to screen readers. Categories cannot be deleted.
 - Another user's category, or a malformed id, answers 404 on every category page and action.
-- Transactions cannot be given a category yet. That arrives in Phase 6.2.
+- A transaction can be given a category since Phase 6.2 (below).
+
+## Current transaction category flow (Phase 6.2)
+
+- The record and edit forms have **Category (optional)**. It lists only the user's active categories of the selected type, in name order, plus **No category**. Changing the type clears a category of the other type.
+- With no categories of that type, the form says the transaction can be saved without one and links to **Categories > Add** with the type chosen. Following the link leaves the form; what was entered is not kept.
+- A category archived after it was chosen still shows on that transaction's edit form as "Name (archived)" and is kept if left unchanged. It cannot be chosen for another transaction.
+- Another user's category, a missing one, one of the other type, or an archived one is refused with a message on the category field, and nothing is saved. If the chosen category was archived meanwhile, for example in another tab, the form shows **No category** after the refusal, and saving again records the transaction without a category unless another one is chosen.
+- Each row of the account history shows its category, including archived ones, after the type.
 
 ## Current Dashboard flow
 

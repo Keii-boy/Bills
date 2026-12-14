@@ -117,7 +117,8 @@ class CategoryRoutesTest extends TestCase
         $user = User::factory()->create();
         $this->actingAs($user);
         // 50 CJK characters; Burmese with combining marks; an emoji family joined by U+200D; punctuation and accents.
-        // Also Persian with a zero-width non-joiner, and an emoji newer than PHP's Unicode tables.
+        // Also Persian with a zero-width non-joiner, and an emoji newer than PHP's Unicode tables. Since Phase 6.2: an emoji
+        // with a variation selector, the flag of England (a tag sequence), Khmer, and a blank Braille pattern between letters.
         $names = [
             str_repeat('食', 50),
             'ဈေးဝယ်',
@@ -126,6 +127,10 @@ class CategoryRoutesTest extends TestCase
             'Café',
             "\u{06A9}\u{062A}\u{0627}\u{0628}\u{200C}\u{0647}\u{0627}",
             "\u{1FAEA}",
+            "\u{2764}\u{FE0F} Gifts",
+            "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} Trips",
+            'ខ្មែរ',
+            "a\u{2800}b",
         ];
 
         foreach ($names as $name) {
@@ -167,12 +172,58 @@ class CategoryRoutesTest extends TestCase
             'name with a zero-width space inside' => [['name' => "Fo\u{200B}od"], 'name'],
             'name with a byte order mark inside' => [['name' => "Fo\u{FEFF}od"], 'name'],
             'name with a left-to-right mark inside' => [['name' => "Fo\u{200E}od"], 'name'],
+            // Since Phase 6.2: every other invisible format character, filler and reserved code point.
+            'name with a soft hyphen inside' => [['name' => "Fo\u{00AD}od"], 'name'],
+            'name with a combining grapheme joiner' => [['name' => "Fo\u{034F}od"], 'name'],
+            'name with a Hangul filler between letters' => [['name' => "Fo\u{3164}od"], 'name'],
+            'name with a halfwidth Hangul filler inside' => [['name' => "Fo\u{FFA0}od"], 'name'],
+            'name with a Khmer inherent vowel' => [['name' => "Fo\u{17B4}od"], 'name'],
+            'name with a deprecated format character' => [['name' => "Fo\u{206A}od"], 'name'],
+            'name with an interlinear annotation anchor' => [['name' => "Fo\u{FFF9}od"], 'name'],
+            'name with an Arabic number sign' => [['name' => "\u{0600}12"], 'name'],
+            'name with a musical format character' => [['name' => "Fo\u{1D173}od"], 'name'],
+            'name with an unassigned invisible code point' => [['name' => "Fo\u{2065}od"], 'name'],
+            'name with a reserved specials code point' => [['name' => "Food\u{FFF0}"], 'name'],
+            'name with a stray tag character' => [['name' => "Food\u{E0067}"], 'name'],
+            'name with an unfinished flag tag sequence' => [['name' => "\u{1F3F4}\u{E0067}\u{E0062}"], 'name'],
+            'name with a tag sequence that is not a supported flag' => [['name' => "\u{1F3F4}\u{E0075}\u{E0073}\u{E0063}\u{E0061}\u{E007F}"], 'name'],
+            'name with a language tag' => [['name' => "Food\u{E0001}"], 'name'],
+            'name with a reserved tag-block code point' => [['name' => "Food\u{E0FFF}"], 'name'],
+            'name with a noncharacter' => [['name' => "Fo\u{FDD0}od"], 'name'],
+            'name with a plane-end noncharacter' => [['name' => "Food\u{10FFFF}"], 'name'],
+            'name of joiners only' => [['name' => "\u{200C}\u{200D}"], 'name'],
             'name as a list' => [['name' => ['Food']], 'name'],
             'name as a number' => [['name' => 42], 'name'],
             'unknown type' => [['type' => 'refund'], 'type'],
             'missing type' => [['type' => null], 'type'],
             'type as a list' => [['type' => ['expense']], 'type'],
         ];
+    }
+
+    /**
+     * Laravel's TrimStrings middleware strips some invisible characters from both ends before validation, so at the end
+     * of a name they are either removed or refused, and never stored.
+     */
+    public function test_invisible_characters_at_the_end_of_a_name_are_never_stored(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        foreach (["\u{034F}", "\u{3164}", "\u{FFA0}", "\u{17B4}", "\u{1D173}", "\u{00AD}", "\u{2065}"] as $index => $invisible) {
+            $name = 'Food'.$index;
+            $response = $this->postJson(route('categories.store'), ['type' => 'expense', 'name' => $name.$invisible]);
+
+            if ($response->status() === 422) {
+                $response->assertJsonValidationErrors('name');
+            } else {
+                $response->assertRedirect();
+                $this->assertSame($name, $user->categories()->latest('id')->value('name'));
+            }
+        }
+
+        foreach ($user->categories()->pluck('name') as $stored) {
+            $this->assertMatchesRegularExpression('/\A[A-Za-z0-9]+\z/', $stored);
+        }
     }
 
     public function test_a_name_with_invalid_utf8_is_rejected(): void

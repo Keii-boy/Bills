@@ -1,7 +1,8 @@
 import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { type TransactionFieldValues, type TransactionType } from '@/lib/transaction-form';
+import { categoryForType, type CategoryChoices, type TransactionFieldValues, type TransactionType } from '@/lib/transaction-form';
+import { Link } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 
 const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
@@ -11,9 +12,16 @@ const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
 
 type FieldErrors = Partial<Record<keyof TransactionFieldValues, string>>;
 
+/** The ids of the elements that describe a field, or undefined when there are none. */
+function describedBy(ids: (string | false | undefined)[]): string | undefined {
+    const present = ids.filter((id): id is string => Boolean(id));
+
+    return present.length > 0 ? present.join(' ') : undefined;
+}
+
 /** True when any of the shared transaction fields has an error, so a form-level alert should not take focus. */
 export function hasFieldError(errors: FieldErrors): boolean {
-    return Boolean(errors.type || errors.amount || errors.transaction_date || errors.note);
+    return Boolean(errors.type || errors.amount || errors.category_id || errors.transaction_date || errors.note);
 }
 
 interface TransactionFieldsProps {
@@ -22,21 +30,47 @@ interface TransactionFieldsProps {
     processing: boolean;
     today: string;
     earliestDate: string;
+    categories: CategoryChoices;
+    /** The Categories > Add page for each type, with that type already chosen. */
+    addCategoryLinks: Record<TransactionType, string>;
     onChange: (changes: Partial<TransactionFieldValues>) => void;
 }
 
-/** The type, amount, date, and note fields shared by the record and edit forms. Focuses the first invalid field. */
-export default function TransactionFields({ data, errors, processing, today, earliestDate, onChange }: TransactionFieldsProps) {
+/** The type, amount, category, date, and note fields shared by the record and edit forms. Focuses the first invalid field. */
+export default function TransactionFields({
+    data,
+    errors,
+    processing,
+    today,
+    earliestDate,
+    categories,
+    addCategoryLinks,
+    onChange,
+}: TransactionFieldsProps) {
     const typeInput = useRef<HTMLInputElement>(null);
     const amountInput = useRef<HTMLInputElement>(null);
+    const categoryInput = useRef<HTMLSelectElement>(null);
     const dateInput = useRef<HTMLInputElement>(null);
     const noteInput = useRef<HTMLInputElement>(null);
+
+    const categoryChoices = categories[data.type];
+    const keptCategory = categoryForType(categories, data.type, data.category_id);
+
+    useEffect(() => {
+        // After a refused save the form keeps its values, but the category list comes fresh from the server. A category
+        // archived meanwhile is no longer offered: clear it, so the select and the value sent agree on "No category".
+        if (keptCategory !== data.category_id) {
+            onChange({ category_id: keptCategory });
+        }
+    }, [keptCategory, data.category_id, onChange]);
 
     useEffect(() => {
         if (errors.type) {
             typeInput.current?.focus();
         } else if (errors.amount) {
             amountInput.current?.focus();
+        } else if (errors.category_id) {
+            categoryInput.current?.focus();
         } else if (errors.transaction_date) {
             dateInput.current?.focus();
         } else if (errors.note) {
@@ -60,7 +94,10 @@ export default function TransactionFields({ data, errors, processing, today, ear
                                 name="type"
                                 value={option.value}
                                 checked={data.type === option.value}
-                                onChange={() => onChange({ type: option.value })}
+                                // A category of the other type cannot stay chosen.
+                                onChange={() =>
+                                    onChange({ type: option.value, category_id: categoryForType(categories, option.value, data.category_id) })
+                                }
                                 disabled={processing}
                                 aria-invalid={Boolean(errors.type)}
                                 className="accent-primary"
@@ -101,6 +138,38 @@ export default function TransactionFields({ data, errors, processing, today, ear
                     Enter a positive whole-yen amount, using up to 12 digits without commas or leading zeros. For example, 1200.
                 </p>
                 <InputError id="amount-error" message={errors.amount} role="alert" />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor="category_id">Category (optional)</Label>
+                <select
+                    ref={categoryInput}
+                    id="category_id"
+                    name="category_id"
+                    value={data.category_id}
+                    onChange={(event) => onChange({ category_id: event.target.value })}
+                    disabled={processing}
+                    aria-invalid={Boolean(errors.category_id)}
+                    aria-describedby={describedBy([categoryChoices.length === 0 && 'category-hint', errors.category_id && 'category-error'])}
+                    className="border-input bg-card text-card-foreground ring-offset-background focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive flex h-11 w-full rounded-md border px-3 py-2 text-base focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+                >
+                    <option value="">No category</option>
+                    {categoryChoices.map((choice) => (
+                        <option key={choice.id} value={String(choice.id)}>
+                            {choice.archived ? `${choice.name} (archived)` : choice.name}
+                        </option>
+                    ))}
+                </select>
+                {categoryChoices.length === 0 && (
+                    <p id="category-hint" className="text-muted-foreground text-sm">
+                        You have no {data.type} categories yet. You can save this without one.{' '}
+                        <Link href={addCategoryLinks[data.type]} className="text-foreground font-medium underline underline-offset-4">
+                            Add {data.type === 'income' ? 'an income' : 'an expense'} category
+                        </Link>{' '}
+                        (this leaves the form, and what you entered here is not kept).
+                    </p>
+                )}
+                <InputError id="category-error" message={errors.category_id} role="alert" />
             </div>
 
             <div className="grid gap-2">

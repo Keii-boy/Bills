@@ -47,7 +47,9 @@ class AccountController extends Controller
 
         // Newest first. The id breaks ties between transactions on the same date, so every page boundary is exact.
         $history = $ownedAccount->transactions()
-            ->select(['id', 'type', 'amount', 'transaction_date', 'note'])
+            ->select(['id', 'type', 'amount', 'transaction_date', 'note', 'category_id'])
+            // The database already guarantees each category has the transaction's owner. The owner filter is a second guard.
+            ->with(['category' => fn ($query) => $query->select(['id', 'name'])->where('user_id', $ownedAccount->user_id)])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             // Never pass null: Laravel would then read "cursor" from any request input, including a JSON body, and skip
@@ -72,6 +74,7 @@ class AccountController extends Controller
                     'amount' => $transaction->amount,
                     'transaction_date' => $transaction->transaction_date,
                     'note' => $transaction->note,
+                    'category' => $transaction->category?->name,
                     'edit_url' => route('accounts.transactions.edit', [$ownedAccount, $transaction], absolute: false),
                 ])->values()->all(),
                 'links' => [

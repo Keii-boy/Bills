@@ -27,6 +27,8 @@ export interface TransactionRow {
     /** A calendar date in Japan, "YYYY-MM-DD". */
     transaction_date: string;
     note: string | null;
+    /** The category's name, or null for no category. An archived category still shows its name. */
+    category: string | null;
     /** The edit page for this transaction. */
     edit_url: string;
 }

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Transactions;
 
 use App\Models\Account;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 use LogicException;
 
 class StoreTransactionRequest extends FormRequest
@@ -45,9 +46,9 @@ class StoreTransactionRequest extends FormRequest
         ];
     }
 
-    /** @return array{type: string, amount: string, transaction_date: string, note: string|null} */
-    public function details(): array
+    /** @return array<int, callable(Validator): void> */
+    public function after(): array
     {
-        return self::transactionDetails($this->validated());
+        return [fn (Validator $validator) => $this->checkCategory($validator)];
     }
 }

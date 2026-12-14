@@ -7,7 +7,19 @@ export type TransactionFieldValues = {
     amount: string;
     transaction_date: string;
     note: string;
+    /** The chosen category's id as a string, or '' for no category. The server stores '' as no category. */
+    category_id: string;
 };
+
+/** A category a transaction form may offer. An archived one appears only on the edit form of a transaction that has it. */
+export type CategoryChoice = { id: number; name: string; archived: boolean };
+
+export type CategoryChoices = Record<TransactionType, CategoryChoice[]>;
+
+/** The category to keep after the type changes: the same one if it has the new type, otherwise no category. */
+export function categoryForType(choices: CategoryChoices, type: TransactionType, categoryId: string): string {
+    return choices[type].some((choice) => String(choice.id) === categoryId) ? categoryId : '';
+}
 
 export type TransactionFormData = TransactionFieldValues & {
     /** One random key per opened form. The server records a form with the same key only once. */
@@ -35,5 +47,5 @@ export function createIdempotencyKey(source: RandomSource = globalThis.crypto): 
 
 /** The starting values for one opened form. Call it once per form, never on every render. */
 export function initialTransactionForm(today: string, createKey: () => string = createIdempotencyKey): TransactionFormData {
-    return { type: 'expense', amount: '', transaction_date: today, note: '', idempotency_key: createKey() };
+    return { type: 'expense', amount: '', transaction_date: today, note: '', category_id: '', idempotency_key: createKey() };
 }
