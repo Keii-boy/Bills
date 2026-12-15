@@ -14,9 +14,24 @@ const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
     { value: 'income', label: 'Income' },
 ];
 
-export default function CreateCategory({ type, max_length }: { type: TransactionType; max_length: number }) {
+/** Set when the page was opened from a transaction form: saving returns there (Phase 6.3). */
+type ReturnTo = { account: number; transaction: number | null; url: string };
+
+interface CreateCategoryProps {
+    type: TransactionType;
+    max_length: number;
+    return_to: ReturnTo | null;
+}
+
+export default function CreateCategory({ type, max_length, return_to }: CreateCategoryProps) {
     const indexUrl = route('categories.index');
-    const { data, setData, post, processing, errors } = useForm({ type, name: '' });
+    // The server checks the return ids again and builds the address itself; they only say where the user came from.
+    const { data, setData, post, processing, errors } = useForm({
+        type,
+        name: '',
+        return_account: return_to?.account ?? null,
+        return_transaction: return_to?.transaction ?? null,
+    });
     const submitting = useRef(false);
     const typeInput = useRef<HTMLInputElement>(null);
     const nameInput = useRef<HTMLInputElement>(null);
@@ -56,7 +71,14 @@ export default function CreateCategory({ type, max_length }: { type: Transaction
             <Head title="Add category" />
 
             <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6 sm:px-6 md:space-y-8 md:px-8 md:py-10">
-                <PageTitle>Add category</PageTitle>
+                <div className="space-y-1">
+                    <PageTitle>Add category</PageTitle>
+                    {return_to && (
+                        <p className="text-muted-foreground">
+                            After saving, you go back to the transaction form, where the new category can be chosen.
+                        </p>
+                    )}
+                </div>
 
                 <Card>
                     <form method="post" onSubmit={submit} aria-busy={processing}>
@@ -117,7 +139,7 @@ export default function CreateCategory({ type, max_length }: { type: Transaction
                                 {processing ? 'Adding category…' : 'Add category'}
                             </Button>
                             <Button asChild variant="ghost">
-                                <Link href={indexUrl}>Cancel</Link>
+                                <Link href={return_to?.url ?? indexUrl}>Cancel</Link>
                             </Button>
                         </div>
                     </form>

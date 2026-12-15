@@ -5,7 +5,7 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 ## Current Accounts flow
 
 - The Accounts list shows each account's current balance. With no accounts, the page links directly to the create form. Each account row is a keyboard-accessible link that stacks its name and balance on narrow screens.
-- The create form takes an account name and a whole-yen opening balance. It accepts zero and negative values within the 12-digit limit. A validation error keeps the entered values visible and moves focus to the first invalid field. Successful creation opens the account detail page.
+- The create form takes an account name and a whole-yen opening balance. It accepts zero and negative values within the 12-digit limit. A validation error keeps the entered values visible and moves focus to the first invalid field. Successful creation opens the account detail page, except for a user's first account when they have no categories yet: that opens the category setup once (Phase 6.3, below).
 - The detail page shows the current balance prominently and labels the opening balance as the starting point before recorded income and expenses. The current balance is the opening balance plus income minus expenses. Laravel sends whole-yen strings, and the interface formats them for display.
 - The detail page links to **Record transaction**.
 - Entering an Accounts screen moves focus to its heading so keyboard users can continue into the page. A validation response keeps focus handling within the form.
@@ -44,10 +44,18 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 ## Current transaction category flow (Phase 6.2)
 
 - The record and edit forms have **Category (optional)**. It lists only the user's active categories of the selected type, in name order, plus **No category**. Changing the type clears a category of the other type.
-- With no categories of that type, the form says the transaction can be saved without one and links to **Categories > Add** with the type chosen. Following the link leaves the form; what was entered is not kept.
+- With no categories of that type, the form says the transaction can be saved without one and links to **Categories > Add** with the type chosen. Following the link leaves the form; what was entered is not kept. Since Phase 6.3, saving the new category returns to the form (below).
 - A category archived after it was chosen still shows on that transaction's edit form as "Name (archived)" and is kept if left unchanged. It cannot be chosen for another transaction.
 - Another user's category, a missing one, one of the other type, or an archived one is refused with a message on the category field, and nothing is saved. If the chosen category was archived meanwhile, for example in another tab, the form shows **No category** after the refusal, and saving again records the transaction without a category unless another one is chosen.
 - Each row of the account history shows its category, including archived ones, after the type.
+
+## Current first-time category setup (Phase 6.3)
+
+- Creating the first account, while the user has no categories at all (archived ones included), opens **Set up categories** once instead of the account page. Later accounts always open their account page.
+- The page offers starter categories as unticked checkboxes: expense (Food, Transport, Rent, Utilities, Phone & internet, Shopping, Health, Entertainment) and income (Salary, Part-time job, Scholarship, Allowance, Other income). A name the user already has of that type, in any letter case or archived, is shown unticked with "(already added)" and cannot be ticked. If the user already has every suggestion, the page says so and offers only **Continue**.
+- **Add selected categories** creates only the ticked ones and opens the account page (the Dashboard if the account is not the user's). The server accepts only the known suggestion keys, never names, and skips a name the user already has, so sending twice or from two tabs never duplicates or fails. Ticking nothing shows "Choose at least one category, or use Skip for now." The 100-per-type limit still applies.
+- **Skip for now** opens the account page without creating anything. **Add your own category** opens **Categories > Add**. The setup page stays reachable at `/categories/setup` but is not linked elsewhere; categories can always be managed under **Categories**.
+- **Categories > Add** opened from the record or edit form shows where it will return. After saving, the record form opens with the new category chosen and its type set; the edit form opens with its saved values, and the user chooses the new category there. **Cancel** returns to the form. The return address is built by the server from the user's own account and transaction only; anything else, including another user's records or a malformed value, returns to the category list instead.
 
 ## Current Dashboard flow
 

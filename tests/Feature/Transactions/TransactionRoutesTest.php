@@ -80,8 +80,8 @@ class TransactionRoutesTest extends TestCase
                     'account' => '/accounts/'.$account->id,
                     'store' => '/accounts/'.$account->id.'/transactions',
                     'add_category' => [
-                        'income' => '/categories/create?type=income',
-                        'expense' => '/categories/create?type=expense',
+                        'income' => '/categories/create?type=income&return_account='.$account->id,
+                        'expense' => '/categories/create?type=expense&return_account='.$account->id,
                     ],
                 ]),
         );

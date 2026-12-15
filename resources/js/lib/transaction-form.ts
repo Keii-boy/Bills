@@ -45,7 +45,21 @@ export function createIdempotencyKey(source: RandomSource = globalThis.crypto): 
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** A category to start the record form with, as returned from Categories > Add. Its type comes with it. */
+export type CategoryPreset = { type: TransactionType; category_id: number };
+
 /** The starting values for one opened form. Call it once per form, never on every render. */
-export function initialTransactionForm(today: string, createKey: () => string = createIdempotencyKey): TransactionFormData {
-    return { type: 'expense', amount: '', transaction_date: today, note: '', category_id: '', idempotency_key: createKey() };
+export function initialTransactionForm(
+    today: string,
+    createKey: () => string = createIdempotencyKey,
+    preset: CategoryPreset | null = null,
+): TransactionFormData {
+    return {
+        type: preset?.type ?? 'expense',
+        amount: '',
+        transaction_date: today,
+        note: '',
+        category_id: preset === null ? '' : String(preset.category_id),
+        idempotency_key: createKey(),
+    };
 }

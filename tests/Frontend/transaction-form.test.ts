@@ -85,3 +85,12 @@ test('a category no longer offered after the list reloads is cleared', () => {
     assert.equal(categoryForType(reloaded, 'expense', '3'), '');
     assert.equal(categoryForType(reloaded, 'expense', '4'), '4');
 });
+
+test('a form opened with a new category starts with its type and that category', () => {
+    const form = initialTransactionForm('2026-12-14', () => 'synthetic-key', { type: 'income', category_id: 12 });
+
+    assert.equal(form.type, 'income');
+    assert.equal(form.category_id, '12');
+    assert.equal(form.amount, '');
+    assert.equal(initialTransactionForm('2026-12-14', () => 'synthetic-key', null).category_id, '');
+});
