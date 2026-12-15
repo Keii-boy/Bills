@@ -58,6 +58,8 @@ Add cross-account balances and selected-month income/expense totals. Learn SQL a
 
 Planned automated tests: empty state, multiple owned accounts, exact totals, inclusive month start/exclusive next month start, and exclusion of another user's records from every summary. For example, ¥10,000 opening + ¥2,000 income − ¥1,200 expense must show ¥10,800, while monthly income excludes the opening balance. Build summaries only after their source transactions are reliable.
 
+**Progress:** the Dashboard already showed the total of current account balances. Since Phase 7, it also shows a selected month's income, expenses, net and expenses by category, with previous/next month navigation, computed in exact whole yen by the database. This milestone is complete. Filtering the account history by month or category is planned as a separate phase.
+
 ### 8. Budgets
 
 Add one budget per owner, expense category, and month. Compare its limit with recorded matching expenses; bill reminders alone do not count. Direct users to expense-category setup if needed.
