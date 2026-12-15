@@ -20,6 +20,11 @@ Route::middleware(['auth'])->group(function () {
     // The account comes only from the URL and is looked up among the signed-in user's own accounts.
     Route::resource('accounts.transactions', TransactionController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
 
+    // The one-time starter page after the first account (Phase 6.3). Registered before the resource so "setup" is never
+    // read as a category id.
+    Route::get('categories/setup', [CategoryController::class, 'setup'])->name('categories.setup');
+    Route::post('categories/setup', [CategoryController::class, 'storeSetup'])->name('categories.setup.store');
+
     // A category is looked up only among the signed-in user's own categories. Categories are archived, never deleted.
     Route::resource('categories', CategoryController::class)->only(['index', 'create', 'store', 'edit', 'update']);
     Route::patch('categories/{category}/archive', [CategoryController::class, 'archive'])->name('categories.archive');

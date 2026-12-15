@@ -85,7 +85,8 @@ class AccountRoutesTest extends TestCase
 
         $response->assertSessionHasNoErrors();
         $account = $user->accounts()->sole();
-        $response->assertRedirectToRoute('accounts.show', $account);
+        // The first account of a user without categories leads to the one-time category setup (Phase 6.3).
+        $response->assertRedirect(route('categories.setup', ['account' => $account->id]));
         $this->assertDatabaseCount('accounts', 1);
 
         $this->get(route('accounts.show', $account))->assertInertia(

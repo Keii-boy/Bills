@@ -34,7 +34,13 @@ class AccountController extends Controller
 
     public function store(StoreAccountRequest $request): RedirectResponse
     {
-        $account = $request->user()->accounts()->create($request->validated());
+        $user = $request->user();
+        $account = $user->accounts()->create($request->validated());
+
+        // The first account of a user without categories: offer the starter categories once, with a skip (Phase 6.3).
+        if ($user->accounts()->count() === 1 && ! $user->categories()->exists()) {
+            return to_route('categories.setup', ['account' => $account->id]);
+        }
 
         return to_route('accounts.show', $account);
     }

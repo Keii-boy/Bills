@@ -3,21 +3,23 @@ import TransactionFields, { hasFieldError } from '@/components/transaction-field
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
-import { type CategoryChoices, initialTransactionForm, type TransactionType } from '@/lib/transaction-form';
+import { type CategoryChoices, type CategoryPreset, initialTransactionForm, type TransactionType } from '@/lib/transaction-form';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { type FormEventHandler, useEffect, useRef, useState } from 'react';
 
 interface CreateTransactionProps {
     account: { id: number; name: string };
+    /** The category just added from this form, already checked by the server. */
+    preset: CategoryPreset | null;
     categories: CategoryChoices;
     today: string;
     earliest_date: string;
     links: { account: string; store: string; add_category: Record<TransactionType, string> };
 }
 
-export default function CreateTransaction({ account, categories, today, earliest_date, links }: CreateTransactionProps) {
+export default function CreateTransaction({ account, preset, categories, today, earliest_date, links }: CreateTransactionProps) {
     // One submission key for this opened form. It survives validation errors, so a corrected retry still counts once.
-    const [initialData] = useState(() => initialTransactionForm(today));
+    const [initialData] = useState(() => initialTransactionForm(today, undefined, preset));
     const { data, setData, post, processing, errors } = useForm(initialData);
     const submitting = useRef(false);
     const formAlert = useRef<HTMLDivElement>(null);

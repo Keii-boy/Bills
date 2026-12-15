@@ -119,8 +119,8 @@ class TransactionEditTest extends TestCase
                     'update' => $base,
                     'destroy' => $base,
                     'add_category' => [
-                        'income' => '/categories/create?type=income',
-                        'expense' => '/categories/create?type=expense',
+                        'income' => '/categories/create?type=income&return_account='.$account->id.'&return_transaction='.$transaction->id,
+                        'expense' => '/categories/create?type=expense&return_account='.$account->id.'&return_transaction='.$transaction->id,
                     ],
                 ]),
         );

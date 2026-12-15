@@ -24,15 +24,22 @@ class TransactionController extends Controller
     {
         $ownedAccount = $request->user()->accounts()->findOrFail(Account::idFromRoute($account));
 
+        // ?category= comes back from Categories > Add (Phase 6.3). Only the user's own active category is used; it also
+        // sets the type. Anything else is ignored.
+        $categoryId = $request->query('category');
+        $categoryId = is_string($categoryId) ? filter_var($categoryId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
+        $preset = $categoryId === false ? null : $request->user()->categories()->whereNull('archived_at')->find($categoryId);
+
         return Inertia::render('transactions/create', [
             'account' => ['id' => $ownedAccount->id, 'name' => $ownedAccount->name],
+            'preset' => $preset === null ? null : ['type' => $preset->type, 'category_id' => $preset->id],
             'categories' => $this->categoryChoices($request->user()),
             'today' => Transaction::today(),
             'earliest_date' => Transaction::EARLIEST_DATE,
             'links' => [
                 'account' => route('accounts.show', $ownedAccount, absolute: false),
                 'store' => route('accounts.transactions.store', $ownedAccount, absolute: false),
-                ...$this->addCategoryLinks(),
+                ...$this->addCategoryLinks(['return_account' => $ownedAccount->id]),
             ],
         ]);
     }
@@ -120,7 +127,7 @@ class TransactionController extends Controller
                 'edit' => route('accounts.transactions.edit', [$ownedAccount, $ownedTransaction], absolute: false),
                 'update' => $transactionUrl,
                 'destroy' => $transactionUrl,
-                ...$this->addCategoryLinks(),
+                ...$this->addCategoryLinks(['return_account' => $ownedAccount->id, 'return_transaction' => $ownedTransaction->id]),
             ],
         ]);
     }
@@ -224,13 +231,19 @@ class TransactionController extends Controller
         return $choices;
     }
 
-    /** @return array{add_category: array<string, string>} */
-    private function addCategoryLinks(): array
+    /**
+     * Categories > Add for each type. The return parameters bring the user back to this form after saving (Phase 6.3);
+     * the category controller checks them again and builds the address itself.
+     *
+     * @param  array<string, int>  $returnTo
+     * @return array{add_category: array<string, string>}
+     */
+    private function addCategoryLinks(array $returnTo): array
     {
         $links = [];
 
         foreach (Category::TYPES as $type) {
-            $links[$type] = route('categories.create', ['type' => $type], absolute: false);
+            $links[$type] = route('categories.create', ['type' => $type, ...$returnTo], absolute: false);
         }
 
         return ['add_category' => $links];

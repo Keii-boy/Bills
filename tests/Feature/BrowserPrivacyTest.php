@@ -50,7 +50,7 @@ class BrowserPrivacyTest extends TestCase
 
         $user = User::factory()->create();
 
-        foreach (['/dashboard', '/accounts', '/accounts/create', '/categories', '/categories/create', '/settings/profile', '/settings/password'] as $path) {
+        foreach (['/dashboard', '/accounts', '/accounts/create', '/categories', '/categories/create', '/categories/setup', '/settings/profile', '/settings/password'] as $path) {
             $this->assertPrivateNoStore($this->actingAs($user)->get($path)->assertOk());
         }
 
@@ -229,6 +229,7 @@ class BrowserPrivacyTest extends TestCase
             fn () => $this->put(route('categories.update', $category), ['name' => 'Groceries']),
             fn () => $this->patch(route('categories.archive', $category)),
             fn () => $this->patch(route('categories.restore', $archived)),
+            fn () => $this->post(route('categories.setup.store'), ['suggestions' => ['income.salary']]),
         ];
 
         foreach ($writes as $write) {
@@ -300,7 +301,7 @@ class BrowserPrivacyTest extends TestCase
         $this->app->make(HttpKernel::class);
         $router = $this->app['router'];
 
-        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'accounts.transactions.update', 'accounts.transactions.destroy', 'categories.store', 'categories.update', 'categories.archive', 'categories.restore', 'logout'] as $name) {
+        foreach (['dashboard', 'accounts.store', 'accounts.transactions.store', 'accounts.transactions.update', 'accounts.transactions.destroy', 'categories.store', 'categories.update', 'categories.archive', 'categories.restore', 'categories.setup', 'categories.setup.store', 'logout'] as $name) {
             $middleware = $router->gatherRouteMiddleware($router->getRoutes()->getByName($name));
             $privacy = array_search(HandleInertiaRequests::class, $middleware, true);
             $authentication = array_search(Authenticate::class, $middleware, true);
