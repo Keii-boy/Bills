@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasRouteId;
+use App\Support\WholeYen;
 use Brick\Math\BigInteger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -54,17 +55,8 @@ class Account extends Model
         }
 
         return (string) BigInteger::of($this->opening_balance)
-            ->plus(self::wholeYen($attributes['income_total']))
-            ->minus(self::wholeYen($attributes['expense_total']));
-    }
-
-    /**
-     * A database sum is NULL when there are no rows, an integer on SQLite, and a numeric string on PostgreSQL.
-     * BigInteger::of() rejects anything with a fraction or exponent, so a float never slips through.
-     */
-    private static function wholeYen(mixed $sum): BigInteger
-    {
-        return $sum === null ? BigInteger::zero() : BigInteger::of((string) $sum);
+            ->plus(WholeYen::fromSum($attributes['income_total']))
+            ->minus(WholeYen::fromSum($attributes['expense_total']));
     }
 
     protected function casts(): array

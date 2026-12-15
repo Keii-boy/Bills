@@ -61,6 +61,11 @@ The diagrams describe the planned MVP. The current Accounts and Dashboard screen
 
 - The Dashboard shows the sum of the signed-in user's current account balances and links each row to its account details. Laravel uses the same balance value as Accounts and sends both the total and the row balances as exact whole-yen strings.
 - An empty Dashboard shows ¥0 and links to account creation. An account with a ¥0 balance is still listed in Accounts overview.
+- **Monthly summary (Phase 7).** Once the user has an account, the Dashboard shows one month's **Income**, **Expenses** and **Net** (income minus expenses, with a plus sign when positive and a minus sign when negative). By default this is the current month in Japan.
+  - Only transactions dated in that month count, from its first day up to, not including, the next month's first day. Opening balances are never included; the total balance above still covers all history.
+  - **Expenses by category** lists the month's expense categories, largest first. Equal amounts are in name order, and **No category** comes last. Archived categories appear as "Name (archived)". Each row shows its amount and a bar for its share of the month's expenses. Income is shown only as a total.
+  - **Previous month**, **Next month** and **This month** move between months (`/dashboard?month=2026-11`) and keep the scroll position. **This month** appears only when it differs from **Next month**. After a change, keyboard focus moves to the new month's heading, so screen readers read it. Months run from January 1900 to the current month. Any other `month` value, such as a future month or malformed text, shows the current month.
+  - A month without transactions shows ¥0 and "No transactions in November 2026."
 - Dashboard links fetch fresh data on navigation. Browser privacy rules below apply to the Dashboard and every other private page.
 
 ## Browser privacy and session security
