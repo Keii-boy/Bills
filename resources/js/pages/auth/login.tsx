@@ -96,12 +96,8 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                     </Button>
                 </div>
 
-                <div className="text-muted-foreground text-center text-sm">
-                    Don't have an account?{' '}
-                    <TextLink href={route('register')} tabIndex={5}>
-                        Sign up
-                    </TextLink>
-                </div>
+                {/* Bills is invite-only (release prep R1): new people register from their invite link. */}
+                <p className="text-muted-foreground text-center text-sm">No account yet? Ask the owner of this Bills for an invite link.</p>
             </form>
 
             {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}

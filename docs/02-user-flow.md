@@ -2,6 +2,19 @@
 
 The diagrams describe the planned MVP. The current Accounts and Dashboard screens show data owned by the signed-in user.
 
+## Current registration: invite only (release prep R1)
+
+- Bills is private. Nobody can register without an invite link from the owner. The login page says to ask the owner for one, and there is no sign-up link.
+- **The owner** creates an invite on the server with `php artisan bills:invite friend@example.com`. The link is valid for 7 days by default (`--days=1` to `30`), works once, and is printed only once, because only a hash of it is stored.
+  - A new invite for the same email replaces that email's older unused one.
+  - `--revoke` cancels the email's unused invites, for example if a link was sent to the wrong person.
+  - `php artisan bills:invites` lists recent invites as usable, used, revoked or expired, without links.
+  - The command refuses an email that already has an account.
+- **The invited person** opens the link and sees **Create your account** with the invited email filled in and fixed. They choose a name and a password. The account is always created for the invited email, whatever the form sends, and the person is signed in.
+- Opening `/register` without an invite shows "Bills is invite-only". A link that cannot be used (unknown, expired, used, revoked or replaced) shows one message without saying which, and asks for a new link. An invite for an email that already has an account is refused and stays unused.
+- Each invite creates at most one account, even if the form is sent twice or from two tabs at once. Once the account exists, any other unused link for that email stops working.
+- Registration and password-reset requests are limited to 5 a minute from one address; login keeps its limit of 5 attempts per email and address.
+
 ## Current Accounts flow
 
 - The Accounts list shows each account's current balance. With no accounts, the page links directly to the create form. Each account row is a keyboard-accessible link that stacks its name and balance on narrow screens.
@@ -91,7 +104,7 @@ The first functional milestone is **log in → create an account → record an e
 ```mermaid
 flowchart TD
     Start[Open Bills] --> Session{Logged in?}
-    Session -->|No| Auth[Register or log in]
+    Session -->|No| Auth[Log in, or register from an invite link]
     Auth --> AuthOK{Authentication succeeds?}
     AuthOK -->|No| AuthError[Show helpful errors]
     AuthError --> Auth

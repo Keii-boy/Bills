@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\Invitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/** Registration is by invite only since release prep R1; InvitationTest covers every refusal. */
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
@@ -16,11 +18,13 @@ class RegistrationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_new_users_can_register()
+    public function test_new_users_can_register_with_an_invite()
     {
+        $token = Invitation::issue('test@example.com', 7);
+
         $response = $this->post('/register', [
             'name' => 'Test User',
-            'email' => 'test@example.com',
+            'invite' => $token,
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
