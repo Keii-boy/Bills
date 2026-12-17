@@ -11,15 +11,45 @@ import AuthLayout from '@/layouts/auth-layout';
 
 type RegisterForm = {
     name: string;
-    email: string;
+    invite: string;
     password: string;
     password_confirmation: string;
 };
 
-export default function Register() {
+interface RegisterProps {
+    /** A usable invite from the link; the account is created for exactly this email. */
+    invitation: { email: string; token: string } | null;
+    /** The link had an invite that cannot be used. The reason is never shown. */
+    invite_problem: boolean;
+}
+
+/** Registration is by invite link only (release prep R1). */
+export default function Register({ invitation, invite_problem }: RegisterProps) {
+    if (invitation === null) {
+        return (
+            <AuthLayout
+                title={invite_problem ? 'This invite link cannot be used' : 'Bills is invite-only'}
+                description={
+                    invite_problem
+                        ? 'It may have expired, been used already, or been replaced by a newer link. Ask the owner of this Bills for a new one.'
+                        : 'To create an account, open the invite link you received from the owner of this Bills.'
+                }
+            >
+                <Head title="Register" />
+                <div className="text-muted-foreground text-center text-sm">
+                    Already have an account? <TextLink href={route('login')}>Log in</TextLink>
+                </div>
+            </AuthLayout>
+        );
+    }
+
+    return <InvitedRegistration invitation={invitation} />;
+}
+
+function InvitedRegistration({ invitation }: { invitation: { email: string; token: string } }) {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
-        email: '',
+        invite: invitation.token,
         password: '',
         password_confirmation: '',
     });
@@ -32,9 +62,15 @@ export default function Register() {
     };
 
     return (
-        <AuthLayout title="Create an account" description="Enter your details below to create your account">
+        <AuthLayout title="Create your account" description="You were invited to Bills. Choose your name and a password.">
             <Head title="Register" />
             <form className="flex flex-col gap-6" onSubmit={submit}>
+                {errors.invite && (
+                    <div role="alert" className="border-destructive/50 text-destructive rounded-md border p-3 text-sm">
+                        {errors.invite}
+                    </div>
+                )}
+
                 <div className="grid gap-6">
                     <div className="grid gap-2">
                         <Label htmlFor="name">Name</Label>
@@ -55,18 +91,19 @@ export default function Register() {
 
                     <div className="grid gap-2">
                         <Label htmlFor="email">Email address</Label>
+                        {/* Fixed by the invite; the server ignores any email sent with the form. */}
                         <Input
                             id="email"
                             type="email"
-                            required
+                            readOnly
                             tabIndex={2}
                             autoComplete="email"
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            disabled={processing}
-                            placeholder="email@example.com"
+                            value={invitation.email}
+                            aria-describedby="email-hint"
                         />
-                        <InputError message={errors.email} />
+                        <p id="email-hint" className="text-muted-foreground text-xs">
+                            This is the email the invite was made for. You will log in with it.
+                        </p>
                     </div>
 
                     <div className="grid gap-2">

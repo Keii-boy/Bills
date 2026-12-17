@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // A failed registration must not copy the invite token into the session as old input (release prep R1). The
+        // form keeps the token in its own state.
+        $exceptions->dontFlash(['invite']);
+
         // Exception responses rendered outside HandleInertiaRequests, such as CSRF 419, are never stored either.
         $exceptions->respond(fn (Response $response) => HandleInertiaRequests::withPrivateCachePolicy($response));
     })->create();
